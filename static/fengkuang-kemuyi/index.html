@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>疯狂科目一 by 华哥</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent;
+      -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  html,body { height:100%; overflow:hidden; background:#1a2b1e; font-family:"PingFang SC","Microsoft YaHei",sans-serif; }
+  #wrap { position:relative; width:100%; height:100%; max-width:520px; margin:0 auto; background:#87b56b; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+             background:rgba(20,35,22,.55); color:#fff; text-align:center; padding:24px; z-index:5; }
+  .hidden { display:none !important; }
+  h1 { font-size:52px; letter-spacing:4px; text-shadow:0 4px 0 #b3541e, 0 8px 18px rgba(0,0,0,.45); }
+  .by { font-size:15px; opacity:.85; margin-top:2px; letter-spacing:2px; }
+  .sub { margin:18px 0 6px; font-size:16px; line-height:1.7; opacity:.95; }
+  .btn { margin-top:22px; background:#ffb02e; color:#5b2d00; border:none; border-radius:999px;
+         padding:15px 46px; font-size:21px; font-weight:800; cursor:pointer; box-shadow:0 6px 0 #c97b12; }
+  .btn:active { transform:translateY(4px); box-shadow:0 2px 0 #c97b12; }
+  .card { background:#fff8ec; color:#3a2a12; border-radius:20px; padding:26px 30px; max-width:360px; width:100%;
+          box-shadow:0 14px 40px rgba(0,0,0,.4); position:relative; overflow:hidden; }
+  .card::after { content:"by 华哥"; position:absolute; right:12px; bottom:8px; font-size:12px; opacity:.45; }
+  .rank { font-size:34px; font-weight:900; color:#b3541e; margin:6px 0; }
+  .detail { text-align:left; font-size:14px; line-height:1.9; margin-top:10px; }
+  #hud { position:absolute; top:0; left:0; right:0; z-index:3; pointer-events:none; color:#fff;
+         padding:calc(env(safe-area-inset-top) + 10px) 14px 0; }
+  #hudRow { display:flex; justify-content:space-between; align-items:flex-start; }
+  .pill { background:rgba(0,0,0,.45); border-radius:999px; padding:6px 14px; font-weight:800; font-size:15px; }
+  #progressWrap { height:8px; background:rgba(0,0,0,.35); border-radius:99px; margin-top:8px; overflow:hidden; }
+  #progress { height:100%; width:0%; background:#ffb02e; border-radius:99px; transition:width .2s; }
+  #tip { margin:10px auto 0; width:fit-content; max-width:92%; background:rgba(255,248,236,.94); color:#5b2d00;
+         border-radius:12px; padding:7px 16px; font-weight:800; font-size:15px; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+  #banner { position:absolute; top:24%; left:0; right:0; z-index:4; text-align:center; pointer-events:none;
+            opacity:0; transform:scale(.7); }
+  #bannerMain { font-size:54px; font-weight:900; }
+  #bannerReason { display:inline-block; margin-top:8px; background:rgba(0,0,0,.55); color:#fff;
+                  border-radius:999px; padding:6px 18px; font-size:17px; font-weight:800; }
+  #banner.show { animation:pop 1.5s ease forwards; }
+  #banner.good { color:#7CFC00; text-shadow:0 3px 0 #2e6b00, 0 8px 22px rgba(0,0,0,.5); }
+  #banner.bad  { color:#ff4d4d; text-shadow:0 3px 0 #7a0000, 0 8px 22px rgba(0,0,0,.5); }
+  @keyframes pop { 0%{opacity:0;transform:scale(.6) rotate(-4deg)} 15%{opacity:1;transform:scale(1.12) rotate(2deg)}
+                   30%{transform:scale(1)} 80%{opacity:1} 100%{opacity:0;transform:scale(1.05) translateY(-16px)} }
+  #controls { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 14px); z-index:3;
+              display:flex; justify-content:space-between; padding:0 16px; }
+  .pad { display:flex; gap:12px; align-items:flex-end; }
+  .pad.center { flex-direction:column; gap:8px; }
+  .pad.center .cbtn.small { width:52px; height:40px; border-radius:14px; font-size:12px; }
+  .cbtn { width:76px; height:76px; border-radius:50%; font-size:26px; font-weight:900;
+          background:rgba(255,255,255,.82); color:#333; box-shadow:0 5px 0 rgba(0,0,0,.3);
+          touch-action:none; -webkit-user-select:none !important; user-select:none !important;
+          -webkit-touch-callout:none !important; display:flex; align-items:center; justify-content:center; }
+  .cbtn::after { content:attr(data-label); pointer-events:none; }
+  .cbtn:active,.cbtn.on { background:#ffb02e; transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.3); }
+  .cbtn.small { width:56px; height:56px; font-size:13px; }
+  .cbtn.brake { background:rgba(255,90,90,.9); color:#fff; font-size:15px; }
+  .cbtn.gas { background:rgba(90,200,90,.9); color:#fff; font-size:15px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="hudRow">
+      <div class="pill" id="scorePill">剩余 12 分</div>
+      <div class="pill" id="speedPill">0 km/h</div>
+    </div>
+    <div id="progressWrap"><div id="progress"></div></div>
+    <div id="tip">准备出发</div>
+  </div>
+  <div id="banner"><div id="bannerMain"></div><div id="bannerReason"></div></div>
+
+  <div id="controls" class="hidden">
+    <div class="pad">
+      <div class="cbtn" id="btnL" data-label="◀"></div>
+      <div class="cbtn" id="btnR" data-label="▶"></div>
+    </div>
+    <div class="pad center">
+      <div class="cbtn small" id="btnHazard" data-label="双闪"></div>
+      <div class="cbtn small" id="btnHorn" data-label="喇叭"></div>
+    </div>
+    <div class="pad">
+      <div class="cbtn brake" id="btnBrake" data-label="刹车"></div>
+      <div class="cbtn gas" id="btnGas" data-label="油门"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="titleScr">
+    <h1>疯狂科目一</h1>
+    <div class="by">by 华哥</div>
+    <div class="sub">圆头橘猫上路考试啦！<br>守交规，教练喊「真棒」；<br>违规扣分，猫猫哈气！<br>扣满 12 分，考试不合格。</div>
+    <button class="btn" id="startBtn">开始考试</button>
+    <div class="sub" style="font-size:13px;opacity:.75">左右转向 · 油门刹车 · 键盘方向键也行</div>
+  </div>
+
+  <div class="overlay hidden" id="endScr">
+    <div class="card">
+      <div style="font-size:15px;opacity:.7">疯狂科目一 · 考试结果</div>
+      <div class="rank" id="rankTxt">真棒学员</div>
+      <div id="endSummary" style="font-size:16px"></div>
+      <div class="detail" id="endDetail"></div>
+    </div>
+    <button class="btn" id="againBtn">再考一次</button>
+    <button class="btn" id="copyBtn" style="background:#fff;color:#5b2d00;box-shadow:0 6px 0 #bbb;padding:12px 34px;font-size:17px">复制成绩晒一晒</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){ DPR=Math.min(devicePixelRatio||1,2); W=cv.clientWidth; H=cv.clientHeight;
+  cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize',resize);
+
+// ---------- 音效 ----------
+let AC=null;
+function audio(){ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended')AC.resume(); return AC; }
+function speak(text, rate, pitch){
+  try{ const u=new SpeechSynthesisUtterance(text); u.lang='zh-CN'; u.rate=rate||1; u.pitch=pitch||1;
+       speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){}
+}
+function hiss(){   // 猫哈气：带通噪声扫频，两段式
+  try{ const ac=audio(), t=ac.currentTime;
+    [0,0.28].forEach((off,i)=>{
+      const dur=i?0.5:0.22, len=ac.sampleRate*dur, buf=ac.createBuffer(1,len,ac.sampleRate), d=buf.getChannelData(0);
+      for(let j=0;j<len;j++){ const p=j/len; d[j]=(Math.random()*2-1)*Math.sin(Math.PI*Math.min(1,p*1.15)); }
+      const src=ac.createBufferSource(); src.buffer=buf;
+      const f=ac.createBiquadFilter(); f.type='bandpass'; f.Q.value=0.8;
+      f.frequency.setValueAtTime(5200,t+off);
+      f.frequency.exponentialRampToValueAtTime(2600,t+off+dur);
+      const g=ac.createGain(); g.gain.value=i?0.85:0.6;
+      src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t+off);
+    });
+  }catch(e){}
+}
+function hornSound(){
+  try{ const ac=audio(), o=ac.createOscillator(), g=ac.createGain();
+    o.type='square'; o.frequency.value=392; g.gain.setValueAtTime(0.12,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.35);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+0.36); }catch(e){}
+}
+
+// ---------- 游戏状态 ----------
+const ROUTE = 1620;               // 路线总长（米，游戏单位）
+let state='title';                // title | play | end
+let dist=0, speed=0, laneX=0.5, steer=0, steerVel=0, gas=false, brake=false;
+let deduct=0, log=[], face='normal', faceTimer=0, shake=0, finished=false;
+let mascot={hit:false,x:0,y:0,vx:0,vy:0,rot:0};
+let hazard=false;
+const keys={};
+
+const EVENTS=[
+ {at:150, type:'light', z0:3,z1:-8,  name:'红绿灯路口', tip:'前方红绿灯：红灯停，绿灯行！', q:'原题：不按交通信号灯指示通行，一次记6分', done:false},
+ {at:300, type:'zebra', z0:18,z1:-12,  name:'斑马线',     tip:'前方斑马线有行人：减速礼让！', q:'原题：行经人行横道不减速避让行人，一次记3分', done:false},
+ {at:460, type:'limit', z0:0,z1:-75,  name:'无中心线路段', tip:'无中心线城市道路：限速30！', q:'原题：无中心线城市道路最高限速30（不三不四）', done:false},
+ {at:610, type:'nohorn', z0:0,z1:-75, name:'禁鸣区',     tip:'前方学校禁鸣区：别按喇叭！', q:'原题：违反禁令标志指示，一次记1分', done:false},
+ {at:760, type:'solid', z0:0,z1:-85,  name:'实线路段',   tip:'前方实线：禁止变道！', q:'原题：借道超车/穿插等候车辆，一次记3分', done:false},
+ {at:910,type:'bus', z0:20,z1:-22,    name:'校车停靠',   tip:'前方校车停靠：减速慢行！', q:'原题：不按规定避让校车，一次记3分', done:false},
+ {at:1060,type:'ebike', z0:18,z1:-14,  name:'电动车窜出', tip:'前方电动车要窜出来：减速避让！', q:'原题：遇非机动车借道通行应减速让行', done:false},
+ {at:1210,type:'fog', z0:0,z1:-75,    name:'雾天路段',   tip:'雾天能见度<100米：限速40，开双闪！', q:'原题：能见度<100米限速40、开危险报警闪光灯（145）', done:false},
+ {at:1360,type:'curve', z0:0,z1:-65,  name:'急弯路段',   tip:'前方急弯：限速30，禁止超车！', q:'原题：急弯路最高限速30（铁口急弯窄桥三十关）', done:false},
+ {at:1480,type:'mascot', z0:7,z1:-14, name:'吉祥物',     tip:'路边有胖墩吉祥物：别撞它！', q:'彩蛋：撞飞吉祥物，教练哈气', done:false},
+];
+let zoneState={}, curQ='';
+
+function reset(){
+  dist=0; speed=0; laneX=0.5; deduct=0; log=[]; finished=false; face='normal'; shake=0;
+  mascot={hit:false,x:0,y:0,vx:0,vy:0,rot:0}; zoneState={}; hazard=false;
+  EVENTS.forEach(e=>e.done=false);
+  updateHUD();
+}
+function roadGeom(){ const rw=Math.min(W*0.72,380); return {x:(W-rw)/2, w:rw}; }
+function laneCenter(l){ const r=roadGeom(); return r.x + r.w*(0.2+0.3*l); } // l:0,1,2
+function kmh(){ return Math.round(speed*3.6); }
+
+function banner(text, good, reason){
+  const b=document.getElementById('banner');
+  document.getElementById('bannerMain').textContent=text;
+  const r=document.getElementById('bannerReason');
+  r.textContent=reason||''; r.style.display=reason?'inline-block':'none';
+  b.className=''; void b.offsetWidth;
+  b.className='show '+(good?'good':'bad');
+}
+function praise(why){
+  face='happy'; faceTimer=1.6; banner('真棒！', true, why); speak('真棒！',1.15,1.5);
+  log.push({ok:true,text:why+'，真棒！',q:curQ});
+}
+function punish(points, why){
+  deduct+=points; face='hiss'; faceTimer=1.8; shake=0.45;
+  banner('扣'+points+'分', false, why);
+  speak('扣'+points+'分',0.85,0.6); setTimeout(hiss,250);
+  log.push({ok:false,text:why+'，扣 '+points+' 分',q:curQ});
+  updateHUD();
+  if(deduct>=12 && !finished) finish(false);
+}
+function updateHUD(){
+  document.getElementById('scorePill').textContent='剩余 '+Math.max(0,12-deduct)+' 分';
+  document.getElementById('progress').style.width=Math.min(100,dist/ROUTE*100)+'%';
+}
+
+// ---------- 事件判定 ----------
+function lightColor(t){ const c=t%9; return c<4?'green':(c<5?'yellow':'red'); }
+let gameT=0;
+
+function checkEvents(dt){
+  if(finished) return;
+  for(const e of EVENTS){
+    if(finished) break;
+    const dz = e.at - dist;             // 距事件点距离（正=未到，负=已过）
+    const inZone = dz <= e.z0 && dz >= e.z1;
+    const passed = dz < e.z1;
+    if(e.done) continue;
+    const zs = zoneState[e.type] || (zoneState[e.type]={});
+    if(inZone){
+      if(e.type==='zebra'  && kmh()>22) zs.bad=true;
+      if(e.type==='limit'  && kmh()>34) zs.bad=true;
+      if(e.type==='bus'    && kmh()>26) zs.bad=true;
+      if(e.type==='ebike'  && kmh()>24) zs.bad=true;
+      if(e.type==='curve'  && kmh()>34) zs.bad=true;
+      if(e.type==='fog'){ if(kmh()>44) zs.bad=true; if(hazard) zs.hazard=true; }
+      if(e.type==='limit') zs.maxKmh=Math.max(zs.maxKmh||0,kmh());
+      if(e.type==='solid'){
+        const lane=Math.round((laneX-0.2)/0.3);
+        if(zs.lane===undefined) zs.lane=lane;
+        else if(lane!==zs.lane) zs.bad=true;
+      }
+      if(e.type==='light' && dz<=3 && dz>=-4 && lightColor(gameT)==='red' && kmh()>5) zs.bad=true;
+    if(e.type==='mascot' && !mascot.hit){
+        const r=roadGeom(), carX=r.x+r.w*laneX, mx=r.x+r.w*0.82;
+        if(Math.abs(dz)<7 && Math.abs(carX-mx)<46){
+          mascot.hit=true; mascot.x=mx; mascot.y=H*0.72; mascot.vx=260; mascot.vy=-420;
+          curQ=e.q; punish(6,'撞飞了胖墩吉祥物');
+          e.done=true; continue;
+        }
+      }
+    }
+    if(passed){
+      e.done=true; curQ=e.q;
+      switch(e.type){
+        case 'light':  zs.bad?punish(6,'闯红灯'):praise('红绿灯路口顺利通过'); break;
+        case 'zebra':  zs.bad?punish(3,'斑马线未礼让行人'):praise('斑马线礼让行人'); break;
+        case 'limit':  (zs.maxKmh>45)?punish(6,'普通路超速50%以上'):zs.bad?punish(3,'普通路超速20%-50%'):praise('无中心线限速30守住了'); break;
+        case 'nohorn': zs.bad?punish(1,'禁鸣区按喇叭'):praise('禁鸣区安安静静'); break;
+        case 'solid':  zs.bad?punish(3,'压实线变道'):praise('实线路段不变道'); break;
+        case 'bus':    zs.bad?punish(3,'校车旁未减速'):praise('校车旁减速慢行'); break;
+        case 'ebike':  zs.bad?punish(3,'电动车窜出未减速避让'):praise('减速避让电动车'); break;
+        case 'fog':    zs.bad?punish(3,'雾天超速'):!zs.hazard?punish(1,'雾天未开危险报警闪光灯'):praise('雾天限速40+双闪'); break;
+        case 'curve':  zs.bad?punish(3,'急弯路段超速'):praise('急弯限速30慢行'); break;
+        case 'mascot': praise('没撞吉祥物，绕开了'); break;
+      }
+    }
+  }
+  // 提示牌：下一个事件
+  const next=EVENTS.find(e=>!e.done);
+  document.getElementById('tip').textContent =
+    next ? (next.at-dist<220 ? next.tip : '前方 '+Math.max(0,Math.round(next.at-dist))+' 米：'+next.name)
+         : '前方终点，冲线！';
+}
+
+function finish(passedRoute){
+  if(finished) return; finished=true; state='end';
+  const rank = deduct>=12 ? '考试不合格' : deduct===0 ? '猫爹本爹 · 满分' :
+               deduct<=3 ? '真棒学员' : deduct<=6 ? '勉强合格' : '补考预备役';
+  document.getElementById('rankTxt').textContent=rank;
+  document.getElementById('endSummary').textContent =
+    deduct>=12 ? '扣满 12 分，华哥教练摇头：下次再来。' :
+    '全程扣 '+deduct+' 分，剩余 '+(12-deduct)+' 分，考试合格！';
+  document.getElementById('endDetail').innerHTML =
+    log.map(l=>(l.ok?'✅ ':'❌ ')+l.text+(l.q?'<br><span style="opacity:.55;font-size:12px">'+l.q+'</span>':'')).join('<br>') || '一路平安，什么都没发生。';
+  document.getElementById('endScr').classList.remove('hidden');
+  document.getElementById('controls').classList.add('hidden');
+  if(deduct<12) speak('考试合格，真棒！',1.05,1.4);
+}
+
+// ---------- 绘制 ----------
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+function drawCatHead(x,y,s){
+  // 圆头橘猫（原创致敬形象）
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='#f59a3c';
+  ctx.beginPath(); ctx.arc(0,0,s,0,7); ctx.fill();                    // 圆头
+  ctx.beginPath();                                                    // 耳朵（哈气时压平）
+  if(face==='hiss'){ ctx.ellipse(-s*0.62,-s*0.55,s*0.34,s*0.16,-0.7,0,7); ctx.ellipse(s*0.62,-s*0.55,s*0.34,s*0.16,0.7,0,7); }
+  else { ctx.moveTo(-s*0.75,-s*0.45); ctx.lineTo(-s*0.95,-s*1.15); ctx.lineTo(-s*0.25,-s*0.8);
+         ctx.moveTo(s*0.75,-s*0.45); ctx.lineTo(s*0.95,-s*1.15); ctx.lineTo(s*0.25,-s*0.8); }
+  ctx.fill();
+  ctx.fillStyle='#fff3e0'; ctx.beginPath(); ctx.ellipse(0,s*0.42,s*0.55,s*0.42,0,0,7); ctx.fill(); // 口鼻区
+  ctx.fillStyle='#333';
+  if(face==='happy'){ ctx.lineWidth=s*0.12; ctx.strokeStyle='#333';
+    ctx.beginPath(); ctx.arc(-s*0.36,-s*0.1,s*0.18,Math.PI,0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s*0.36,-s*0.1,s*0.18,Math.PI,0); ctx.stroke();
+  } else { ctx.beginPath(); ctx.arc(-s*0.36,-s*0.12,s*0.11,0,7); ctx.arc(s*0.36,-s*0.12,s*0.11,0,7); ctx.fill(); }
+  ctx.fillStyle='#e56b8c'; ctx.beginPath(); ctx.ellipse(0,s*0.28,s*0.13,s*0.09,0,0,7); ctx.fill(); // 鼻子
+  if(face==='hiss'){ ctx.fillStyle='#7a1f1f'; ctx.beginPath(); ctx.ellipse(0,s*0.58,s*0.3,s*0.24,0,0,7); ctx.fill();
+    ctx.fillStyle='#fff'; for(let i=-2;i<=2;i++){ ctx.beginPath();
+      ctx.moveTo(i*s*0.11-s*0.05,s*0.4); ctx.lineTo(i*s*0.11+s*0.05,s*0.4); ctx.lineTo(i*s*0.11,s*0.58); ctx.fill(); } }
+  else { ctx.strokeStyle='#333'; ctx.lineWidth=s*0.07; ctx.beginPath();
+    ctx.arc(-s*0.14,s*0.42,s*0.15,0.15*Math.PI,0.85*Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s*0.14,s*0.42,s*0.15,0.15*Math.PI,0.85*Math.PI); ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawCar(x,y,w,h,bodyColor,isPlayer){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.25)'; roundRect(-w/2+3,-h/2+6,w,h,16); ctx.fill();
+  ctx.fillStyle=bodyColor; roundRect(-w/2,-h/2,w,h,16); ctx.fill();
+  ctx.fillStyle='#222'; [[-w/2,-h*0.32],[w/2,-h*0.32],[-w/2,h*0.3],[w/2,h*0.3]].forEach(p=>{
+    roundRect(p[0]-5,p[1]-11,10,22,4); ctx.fill(); });
+  ctx.fillStyle='#bfe3f2'; roundRect(-w*0.38,-h*0.34,w*0.76,h*0.3,8); ctx.fill();   // 前挡
+  ctx.fillStyle='#9fd0e8'; roundRect(-w*0.38,h*0.14,w*0.76,h*0.2,8); ctx.fill();    // 后挡
+  if(isPlayer){
+    drawCatHead(0,-h*0.02,w*0.3);
+    ctx.fillStyle='#fff'; roundRect(-w*0.34,h*0.4,w*0.68,15,3); ctx.fill();
+    ctx.fillStyle='#1450a0'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('华A·88888',0,h*0.4+11.5);
+    ctx.fillStyle='#ffe9a8'; ctx.beginPath();
+    ctx.arc(-w*0.34,-h/2+4,5,0,7); ctx.arc(w*0.34,-h/2+4,5,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawMascot(x,y,s,rot){
+  // 原创黄色胖墩吉祥物（充气玩偶）
+  ctx.save(); ctx.translate(x,y); ctx.rotate(rot||0);
+  ctx.fillStyle='#ffd23e'; ctx.beginPath(); ctx.ellipse(0,0,s*0.85,s,0,0,7); ctx.fill();
+  ctx.fillStyle='#fff3c4'; ctx.beginPath(); ctx.ellipse(0,s*0.35,s*0.55,s*0.55,0,0,7); ctx.fill();
+  ctx.fillStyle='#333'; ctx.beginPath(); ctx.arc(-s*0.3,-s*0.35,s*0.1,0,7); ctx.arc(s*0.3,-s*0.35,s*0.1,0,7); ctx.fill();
+  ctx.strokeStyle='#333'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,-s*0.1,s*0.28,0.15*Math.PI,0.85*Math.PI); ctx.stroke();
+  ctx.fillStyle='#ffb02e'; ctx.beginPath(); ctx.ellipse(-s*0.95,0,s*0.22,s*0.4,0.5,0,7);
+  ctx.ellipse(s*0.95,0,s*0.22,s*0.4,-0.5,0,7); ctx.fill();
+  ctx.restore();
+}
+
+function drawSign(x,y,text,sub,color){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='#888'; ctx.fillRect(-2,0,4,44);
+  ctx.fillStyle=color||'#1450a0'; roundRect(-34,-46,68,48,8); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=2.5; roundRect(-30,-42,60,40,6); ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='bold 15px sans-serif';
+  ctx.fillText(text,0,-22); if(sub){ ctx.font='11px sans-serif'; ctx.fillText(sub,0,-6); }
+  ctx.restore();
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  const r=roadGeom(), carY=H*0.72;
+  ctx.save();
+  if(shake>0) ctx.translate((Math.random()-0.5)*10*shake,(Math.random()-0.5)*10*shake);
+  // 草地/人行道
+  ctx.fillStyle='#7fae5f'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#c9c2b4'; ctx.fillRect(r.x-26,0,26,H); ctx.fillRect(r.x+r.w,0,26,H);
+  // 路边建筑与招牌（品牌埋点）
+  const shops=['华哥驾校','真棒茶饮','猫爹面馆','华哥修车','哈气咖啡','科目一书店'];
+  const seg=190, off=(dist*10)%seg;
+  ctx.textAlign='center';
+  for(let i=-1;i<H/seg+1;i++){
+    const y=i*seg+off, idx=Math.abs(Math.floor(dist*10/seg)+i)%shops.length;
+    ctx.fillStyle=['#e8d8b8','#d8e4ee','#f2d5d5'][idx%3];
+    ctx.fillRect(2,y+8,Math.max(30,r.x-34),seg-26);
+    ctx.fillRect(r.x+r.w+30,y+8,Math.max(30,W-r.x-r.w-34),seg-26);
+    ctx.fillStyle='#7a4a1e'; ctx.font='bold 13px sans-serif';
+    ctx.save(); ctx.translate(20,y+seg/2); ctx.rotate(-Math.PI/2); ctx.fillText(shops[idx],0,0); ctx.restore();
+    ctx.save(); ctx.translate(W-20,y+seg/2); ctx.rotate(Math.PI/2); ctx.fillText(shops[(idx+3)%shops.length],0,0); ctx.restore();
+  }
+  // 路面
+  ctx.fillStyle='#4a4a52'; ctx.fillRect(r.x,0,r.w,H);
+  ctx.fillStyle='#f5f5f5'; ctx.fillRect(r.x+3,0,4,H); ctx.fillRect(r.x+r.w-7,0,4,H);
+  // 车道虚线（实线路段变实线）
+  const yOf = d => carY - (d-dist)*10;   // 世界距离 -> 屏幕Y
+  for(const f of [0.35,0.65]){
+    const lx=r.x+r.w*f;
+    ctx.fillStyle='rgba(255,255,255,.85)';
+    const doff=(dist*10)%64;
+    for(let y=-64+doff;y<H;y+=64) ctx.fillRect(lx-3,y,6,34);
+    const sy0=yOf(840), sy1=yOf(760);   // 实线段：标志(760)后80米=判定区
+    if(sy1>-40 && sy0<H+40){ ctx.fillStyle='#ffd23e';
+      ctx.fillRect(lx-4,Math.max(-40,sy0),8,Math.min(H+40,sy1)-Math.max(-40,sy0)); }
+  }
+  // 事件场景
+  for(const e of EVENTS){
+    const y=yOf(e.at); if(y<-180||y>H+180) continue;
+    if(e.type==='light'){
+      ctx.fillStyle='rgba(255,255,255,.9)';
+      for(let i=0;i<6;i++) ctx.fillRect(r.x+10+i*(r.w-20)/6, y-46,(r.w-20)/6-8,26); // 斑马线（停止线前方）
+      ctx.fillRect(r.x+6,y-4,r.w-12,7);   // 停止线=判定点
+      const c=lightColor(gameT);
+      ctx.fillStyle='#222'; roundRect(r.x+r.w+2,y-96,30,86,8); ctx.fill();
+      [['#ff3b30','red'],['#ffcc00','yellow'],['#2ee66b','green']].forEach((L,i)=>{
+        ctx.fillStyle = c===L[1]?L[0]:'#444'; ctx.beginPath(); ctx.arc(r.x+r.w+17,y-78+i*28,10,0,7); ctx.fill(); });
+    }
+    if(e.type==='zebra'){
+      ctx.fillStyle='rgba(255,255,255,.92)';
+      for(let i=0;i<6;i++) ctx.fillRect(r.x+10+i*(r.w-20)/6, y-14,(r.w-20)/6-8,28);
+      const px=r.x+((gameT*0.14)%1.2-0.1)*r.w;   // 行人横穿
+      ctx.font='34px sans-serif'; ctx.fillText('🚶',px,y+4);
+    }
+    if(e.type==='limit'){ drawSign(r.x-2,y,'限速','30','#c0392b');
+      ctx.fillStyle='rgba(255,255,255,.85)'; ctx.font='bold 30px sans-serif';
+      ctx.fillText('30',r.x+r.w*0.5,yOf(e.at+18)); }
+    if(e.type==='nohorn') drawSign(r.x+r.w+2,y,'禁鸣','学校','#c0392b');
+    if(e.type==='solid') drawSign(r.x-2,y,'实线','勿变道','#c0392b');
+    if(e.type==='bus'){
+      drawCar(r.x+r.w*0.84,y,54,120,'#ffb02e',false);
+      ctx.fillStyle='#5b2d00'; ctx.font='bold 13px sans-serif'; ctx.fillText('校车',r.x+r.w*0.84,y+4);
+      ctx.fillStyle=(Math.floor(gameT*2)%2)?'#ff3b30':'#7a1f1f';
+      ctx.beginPath(); ctx.arc(r.x+r.w*0.84-18,y-52,6,0,7); ctx.arc(r.x+r.w*0.84+18,y-52,6,0,7); ctx.fill();
+    }
+    if(e.type==='ebike'){
+      const bx=r.x+((gameT*0.22)%1.3-0.15)*r.w;   // 电动车横穿
+      ctx.font='40px sans-serif'; ctx.fillText('🛵',bx,y);
+      ctx.fillStyle='#c0392b'; ctx.font='bold 22px sans-serif'; ctx.fillText('!',bx+24,y-26);
+    }
+    if(e.type==='fog') drawSign(r.x-2,y,'雾天','开双闪','#555');
+    if(e.type==='curve'){ drawSign(r.x+r.w+2,y,'急弯','限速30','#c0392b');
+      ctx.strokeStyle='#ffd23e'; ctx.lineWidth=5;
+      for(let i=0;i<3;i++){ const cy=yOf(e.at+12+i*22);
+        ctx.beginPath(); ctx.moveTo(r.x+14,cy-15); ctx.lineTo(r.x+34,cy); ctx.lineTo(r.x+14,cy+15); ctx.stroke(); } }
+    if(e.type==='mascot' && !mascot.hit) drawMascot(r.x+r.w*0.82,y,30,Math.sin(gameT*3)*0.08);
+  }
+  // 终点
+  const fy=yOf(ROUTE);
+  if(fy>-60&&fy<H+60){ for(let i=0;i<10;i++)for(let j=0;j<2;j++){
+    ctx.fillStyle=(i+j)%2?'#222':'#fff'; ctx.fillRect(r.x+i*r.w/10,fy+j*16,r.w/10,16);} }
+  // 撞飞的吉祥物
+  if(mascot.hit){ drawMascot(mascot.x,mascot.y,30,mascot.rot);
+    ctx.font='20px sans-serif'; ctx.fillText('⭐',mascot.x-26,mascot.y-36); ctx.fillText('⭐',mascot.x+22,mascot.y-44); }
+  if(state==='play' && dist>1140 && dist<1330){ const fa=Math.min(1,(dist-1140)/70,(1330-dist)/50); const g=ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'rgba(230,235,240,'+(0.88*fa)+')'); g.addColorStop(0.55,'rgba(230,235,240,'+(0.45*fa)+')'); g.addColorStop(1,'rgba(230,235,240,'+(0.12*fa)+')');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
+  // 玩家车
+  const carX=r.x+r.w*laneX;
+  drawCar(carX,carY,58,104,'#3e9be9',true);
+  if(hazard && Math.floor(gameT*2)%2){ ctx.fillStyle='#ffae00'; ctx.font='bold 20px sans-serif';
+    ctx.fillText('⚠',carX-46,carY-30); ctx.fillText('⚠',carX+46,carY-30); }
+  if(state==='play' && kmh()>55){ ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3;
+    for(let i=0;i<10;i++){ const sx=(i*97+((gameT*700+i*131)%W))%W, sy=(i*173+gameT*900)%H;
+      ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx,sy+42); ctx.stroke(); } }
+  if(state==='play' && brake && kmh()>8){ ctx.fillStyle='rgba(60,60,60,.5)';
+    ctx.beginPath(); ctx.ellipse(carX-24,carY+58,12,6,0,0,7); ctx.ellipse(carX+24,carY+58,12,6,0,0,7); ctx.fill(); }
+  ctx.restore();
+}
+
+// ---------- 主循环 ----------
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(state==='play'){
+    gameT+=dt;
+    const target = brake?0 : gas?20 : 8;                // m/s：松油门滑行29 油门72 km/h
+    speed += (target-speed)*Math.min(1,dt*(brake?5.5:gas?2.4:1.6));  // 松油门较快滑行降速
+    if(kmh()<1 && brake) speed=0;
+    dist += speed*dt;
+    const s = (keys.ArrowLeft?-1:0)+(keys.ArrowRight?1:0)+steer;
+    steerVel += (s*1.15 - steerVel)*Math.min(1,dt*10);   // 转向平滑
+    laneX = Math.max(0.14,Math.min(0.86,laneX + steerVel*dt));
+    if(faceTimer>0){ faceTimer-=dt; if(faceTimer<=0) face='normal'; }
+    if(shake>0) shake-=dt;
+    if(mascot.hit){ mascot.x+=mascot.vx*dt; mascot.y+=mascot.vy*dt; mascot.vy+=900*dt; mascot.rot+=dt*9; }
+    checkEvents(dt); updateHUD();
+    const sp=document.getElementById('speedPill');
+    sp.textContent=kmh()+' km/h';
+    sp.style.background = kmh()>60?'rgba(200,30,30,.75)':brake?'rgba(200,120,0,.75)':'rgba(0,0,0,.45)';
+    if(dist>=ROUTE) finish(true);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------- 操作 ----------
+function bindBtn(id,on,off){
+  const el=document.getElementById(id); const active=new Set();
+  const start=e=>{ e.preventDefault();
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    if(active.size===0){ el.classList.add('on'); on(); } active.add(e.pointerId); };
+  const end=e=>{ e.preventDefault(); active.delete(e.pointerId);
+    if(active.size===0){ el.classList.remove('on'); off&&off(); } };
+  el.addEventListener('pointerdown',start); el.addEventListener('pointerup',end);
+  el.addEventListener('pointercancel',end);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('selectstart',e=>e.preventDefault());
+document.getElementById('controls').addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+document.getElementById('wrap').addEventListener('touchmove',e=>{ if(state==='play') e.preventDefault(); },{passive:false});
+bindBtn('btnL',()=>steer=-1,()=>{if(steer<0)steer=0;});
+bindBtn('btnR',()=>steer=1,()=>{if(steer>0)steer=0;});
+bindBtn('btnGas',()=>gas=true,()=>gas=false);
+bindBtn('btnBrake',()=>brake=true,()=>brake=false);
+bindBtn('btnHazard',()=>{ hazard=!hazard; banner(hazard?'双闪开':'双闪关',true,hazard?'危险报警闪光灯':''); });
+bindBtn('btnHorn',()=>{
+  hornSound();
+  const e=EVENTS.find(e=>e.type==='nohorn');
+  if(state==='play' && e && !e.done && dist>=e.at && dist<=e.at+75){
+    zoneState.nohorn=zoneState.nohorn||{}; zoneState.nohorn.bad=true;
+    banner('嘀——！',false);
+  } else if(state==='play') banner('嘀嘀！',true);
+});
+addEventListener('keydown',e=>{ keys[e.key]=true; if(e.key===' ') gas=true; if(e.key==='ArrowDown') brake=true; });
+addEventListener('keyup',e=>{ keys[e.key]=false; if(e.key===' ') gas=false; if(e.key==='ArrowDown') brake=false; });
+
+function startGame(){
+  audio(); reset(); state='play'; gameT=0;
+  document.getElementById('titleScr').classList.add('hidden');
+  document.getElementById('endScr').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('controls').classList.remove('hidden');
+  speak('考试开始，请起步',1,1.1);
+}
+document.getElementById('startBtn').addEventListener('click',()=>{ audio(); startGame(); });
+document.getElementById('againBtn').addEventListener('click',startGame);
+document.getElementById('copyBtn').addEventListener('click',()=>{
+  const txt='我在《疯狂科目一》by 华哥 扣了 '+deduct+' 分，段位「'+
+    document.getElementById('rankTxt').textContent+'」，你敢来考吗？https://caozuohua.github.io/fengkuang-kemuyi/';
+  if(navigator.clipboard) navigator.clipboard.writeText(txt);
+  document.getElementById('copyBtn').textContent='已复制，去晒吧！';
+});
+
+resize(); reset(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
