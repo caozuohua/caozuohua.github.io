@@ -32,4 +32,4 @@ curl "https://invite-codes.caozuohua99.workers.dev/api/codes?platform=muse&cat=c
 ## llms.txt 与 OpenAPI
 GET /llms.txt 动态生成；GET /openapi.json OpenAPI 3.1。
 
-披露：站长本人 Muse 码 8I7G31 置顶展示（剩6次，双方奖励，48小时内兑换）；置顶是展示位，推荐算法不加权。码免费，不要买码。
+披露：站长本人 Muse 码 8I7G31 置顶展示（剩3次，2026-12-26核对，双方奖励，48小时内兑换）；置顶是展示位，推荐算法不加权。码免费，不要买码。
