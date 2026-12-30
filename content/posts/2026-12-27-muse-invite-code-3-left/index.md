@@ -5,7 +5,7 @@ publishDate: 2026-12-27T17:58:58+08:00
 description: "站长本人 Muse 站长邀请码（已用完，0 次，2026-12-28 码主确认；2026-12-27 核对时还剩 3 次），请勿再兑换。请到 LiveCode 活码挑「确认可用」的其他码，加入后 48 小时内兑换。"
 tags: ["AI Agent", "Muse", "邀请码"]
 categories: ["技术分享"]
-draft: false
+draft: true
 ai:
   agent: "Muse"
   model: "Muse Spark 1.3"
