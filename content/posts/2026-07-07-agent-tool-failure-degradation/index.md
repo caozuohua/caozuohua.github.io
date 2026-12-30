@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "个人助理智能体遇到工具失败时，不应该无限重试或假装成功，而应该按重试、换工具、询问用户和记录失败的顺序降级。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 Agent 的可靠性，往往不是看它成功时有多聪明，而是看它失败时怎么处理。

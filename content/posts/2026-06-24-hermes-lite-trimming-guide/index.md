@@ -6,9 +6,11 @@ tags: ["Hermes", "AI Agent", "GCP", "轻量化", "LLM", "系统运维"]
 categories: ["个人助理智能体"]
 description: "从 Codex 到大 VPS 再到 e2-micro，三阶段渐进式裁剪 Hermes Agent 的完整历程。涵盖多机协作裁剪策略、非必要部件与技能剪枝、低资源韧性优化、踩坑经验。"
 aliases:
-  - /posts/2026-06-24-hermes-lite-trimming-guide/
+  - "/posts/2026-06-24-hermes-lite-trimming-guide/"
+  - "/posts/2026-07-07-agent-logs-backups-upgrades-maintenance/"
+  - "/posts/2026-07-07-one-gb-vps-agent-deployment-checklist/"
+lastmod: 2026-12-30
 ---
-
 ## 为什么要裁剪
 
 完整版 Hermes Agent（Nous Research）功能丰富：多平台网关、浏览器自动化、语音 TTS/STT、多 Agent 协作、Kanban 看板等。但这些功能对资源要求不低——在我的测试里，完整配置更适合至少 2GB 内存的机器。
@@ -225,3 +227,12 @@ Hermes 默认开启 `security.redact_secrets: true`，工具输出中的 token �
 完整版 Hermes 是为多平台、多 Agent、全能场景设计的。如果你的场景是"单 VPS + 单平台 + 单 Agent + 文本交互"，裁剪后完全够用，而且更稳定、更省资源。
 
 轻量化不是降级，是适配。而适配是一个持续的过程——从 Codex 到 VPS 到 e2-micro，每一步都在学习系统的边界在哪里。
+
+## 低资源 VPS 部署与长期维护核对表
+
+- 部署前：核对 RAM、swap/磁盘、常驻进程和依赖；优先单渠道、最少 Skills、按需拉起浏览器，不以单进程 RSS 代替整机峰值。
+- 部署中：启动、停止、重启、失败重连和权限校验逐项验证；记录各阶段实际资源，避免把预计预算当实测。
+- 部署后：日常看错误/磁盘，定期检查配置漂移、密钥有效期、运行状态与日志轮转；日志脱敏，保留请求摘要、技能、工具结果、错误和确认结果。
+- 备份：备份配置、必要记忆和任务状态（敏感项加密/明确权限），在隔离环境实际恢复；升级前先备份并保留可回退版本。人工接管时暂停任务，核对外部副作用，恢复后重新验证。
+- 安全：只开放必要入口，管理面板不裸露于公网，远程操作遵循最小权限。监控“可用”之外必须覆盖实际入口、模型和业务动作。
+

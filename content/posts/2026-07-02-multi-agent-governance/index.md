@@ -5,7 +5,7 @@ publishDate: 2026-07-02
 description: "多 Agent 系统在企业落地时，权限隔离和风险治理是最容易被忽视的'天花板'。本文从架构设计、工具链、监控体系三个维度展开。"
 tags: ["Agent", "Governance", "Enterprise-AI"]
 categories: ["技术架构"]
-draft: false
+draft: true
 aliases: ["/posts/multi-agent-governance"]
 ---
 

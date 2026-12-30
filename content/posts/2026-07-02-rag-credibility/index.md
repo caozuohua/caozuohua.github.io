@@ -5,7 +5,7 @@ publishDate: 2026-07-02
 description: "RAG 在企业落地的最大障碍不是精度不够，而是用户凭什么相信你的回答。本文系统梳理了从溯源、评估到人机闭环的完整方案。"
 tags: ["RAG", "Knowledge-Base", "LLM"]
 categories: ["技术实战"]
-draft: false
+draft: true
 aliases: ["/posts/rag-credibility"]
 ---
 

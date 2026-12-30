@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "说明 AI Agent 在个人稳健理财中的合适位置：读公告、整理持仓、提醒偏离和生成复盘，但不替代投资决策。"
 tags: ["理财", "基金", "资产配置", "AI工具", "个人知识系统"]
 categories: ["稳健理财工具"]
-draft: false
+draft: true
 ---
 
 AI Agent 可以提高个人理财效率，但前提是边界清楚。

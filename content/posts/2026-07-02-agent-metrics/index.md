@@ -5,7 +5,7 @@ publishDate: 2026-07-02
 description: "实验室里的准确率无法告诉你 Agent 在生产环境是否'健康'。本文从响应质量、系统稳定性和运营指标三个维度，给出生产级 Agent 的评测框架。"
 tags: ["Agent", "DevOps", "Monitoring"]
 categories: ["工程化"]
-draft: false
+draft: true
 aliases: ["/posts/agent-metrics"]
 ---
 

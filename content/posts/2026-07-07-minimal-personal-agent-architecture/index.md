@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "给出一个个人助理智能体的最小可用架构：入口、模型路由、Skill 路由、工具层、记忆层、日志和确认机制。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理智能体不需要一开始就有复杂平台。

@@ -10,6 +10,10 @@
         <a href="/tags/">主题索引</a>
         <a href="/categories/">系列文章</a>
         <a href="/posts/">全部文章</a>
+        <a href="/posts/2026-12-29-bidding-radar-evolution/">电力数字化</a>
+        <a href="/posts/2026-09-18-agent-framework-evaluation-series/">Agent 工程与评测</a>
+        <a href="/posts/2026-11-05-linux-os-00-panorama/">系统与基础设施</a>
+        <a href="/posts/2026-07-07-personal-finance-for-agent-developers/#行情历史档案">理财历史档案</a>
       </nav>
     </div>
   </header>
@@ -36,6 +40,7 @@
     {{ $mainSections := site.Params.mainSections | compare.Default (collections.Slice "posts" "post") }}
     {{ $show_recent_posts := site.Params.ananke.show_recent_posts }}
     {{ $section := (collections.Where $.Site.RegularPages "Section" "in" $mainSections).ByDate.Reverse }}
+    {{ $section = collections.Where $section "Params.historical_archive" "ne" true }}
     {{ $section_count := len $section }}
 
     {{ if and ($show_recent_posts) (compare.Ge $section_count 1) }}

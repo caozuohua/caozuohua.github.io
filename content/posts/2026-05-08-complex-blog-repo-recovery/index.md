@@ -4,11 +4,14 @@ date: 2026-05-08T15:40:39+08:00
 draft: false
 tags: ["DevOps", "Git", "Hugo", "Troubleshooting"]
 description: "复盘一次 Hugo 博客仓库修复：源码与产物混淆、权限问题、Hugo 版本、主题模板兼容和 Git 历史分叉的逐层排查过程。"
-lastmod: 2026-06-30
+lastmod: 2026-12-30
 aliases:
-  - /posts/2026-05-08-记一次复杂的博客仓库修复过程/
+  - "/posts/2026-05-08-记一次复杂的博客仓库修复过程/"
+  - "/posts/2026-05-09-blog-auto-publish-sop/"
+  - "/posts/2026-05-09-我的博客自动化发布sop/"
+  - "/posts/2026-05-10-blog-framework-hugo-jekyll-hexo-guide/"
+  - "/posts/2026-05-10-个人博客框架完全指南：深入解析hugo、对比jekyll-hexo及高效工具链/"
 ---
-
 ## 问题起源：一次失败的博客发布
 
 一切始于一个简单的 `blog_publish` 命令，但它却意外地失败了。以此为起点，我们开始了一次深入的、涉及 DevOps、Git 和 Hugo 多个方面的技术探险。
@@ -58,3 +61,15 @@ aliases:
 经过这一系列的操作，我们终于回到了一个干净、同步、且所有已知问题都已修复的状态。这次经历充分展示了在处理复杂系统问题时，**逐层诊断、一次只解决一个问题、并且不惧怕在必要时“重置”起点**的重要性。
 
 现在，让我们完成这最后的发布。
+
+## 从修复到稳定发布：当前 SOP
+
+源码、主题和 Pages 工作流在同一个仓库；构建输出 public/ 是产物，不再手动提交到另一套部署仓库。
+
+1. 在 `content/posts/<日期-英文slug>/index.md` 写文章，检查 YAML 标题、日期、摘要和 draft。
+2. 使用与 CI 相同的 Hugo 版本执行 `hugo --minify --printPathWarnings --panicOnWarning`，核对生成目录。草稿不应产出 HTML。
+3. 仅提交相关源码和配置，不提交本地缓存、凭据或预览产物；推送 main 后查看 Pages workflow。
+4. 验证线上首页、文章具体 URL、目录和 sitemap，不能用构建绿色代替验收。下线使用 draft，合并采用旧路径别名并检查跳转。
+
+选型上，Hugo 的单一二进制和快速构建适合这里的 Markdown + Git 工作流；若已有 Ruby/Jekyll 或 Node/Hexo 插件生态，迁移成本可能高于收益。评论、CSS 构建等按需求接入，不因工具齐全而增加依赖。
+

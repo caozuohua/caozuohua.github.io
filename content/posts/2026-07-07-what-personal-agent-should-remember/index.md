@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "区分个人助理智能体应该保存的偏好、事实、任务状态、长期知识和临时上下文，避免把记忆系统做成垃圾桶。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理的记忆系统很容易走向两个极端。

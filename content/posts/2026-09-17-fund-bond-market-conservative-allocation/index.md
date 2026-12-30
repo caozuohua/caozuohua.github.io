@@ -6,7 +6,9 @@ description: "2026 年 9 月行情速览：10 年期国债收益率 1.68%、曲�
 tags: ["理财", "基金", "债券", "资产配置", "稳健理财"]
 categories: ["稳健理财工具"]
 draft: false
+historical_archive: true
 ---
+> **历史档案**：本文记录发布时点的市场数据与观察，不代表当前行情或交易建议。
 
 <style>
   .mkt-chart { margin: 20px 0 8px; padding: 18px 16px 10px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; }
@@ -249,11 +251,8 @@ draft: false
 
 - [智能体开发者的个人稳健理财学习和工具：系列总览](/posts/2026-07-07-personal-finance-for-agent-developers/)
 - [稳健组合里的每类资产到底负责什么](/posts/2026-07-07-asset-roles-in-stable-portfolio/)
-- [什么时候该持有现金，什么时候该承担波动](/posts/2026-07-07-cash-vs-risk-assets/)
 - [基金筛选清单：从收益率退后一步](/posts/2026-07-07-fund-screening-checklist/)
-- [债基、二级债、红利低波 ETF 的常见误区](/posts/2026-07-07-bond-fund-dividend-low-vol-misunderstandings/)
 - [再平衡规则：什么时候调仓，什么时候不动](/posts/2026-07-07-rebalancing-rules/)
-- [极端行情预案：下跌时按什么规则行动](/posts/2026-07-07-market-crash-action-plan/)
 *数据来源：NeoData Financial Search（上清所国债收益率曲线、中债国债到期收益率、基金净值与阶段收益、公募基金规模与发行数据、贵金属现货行情、LPR 与存款基准利率、沪深 300 行情）；券商研报与财经资讯（招银研究、南华研究、中证鹏元、华福证券、天相投顾、中国证券报、环球网财经、中国证券投资基金业协会公开数据）。数据截止 2026-09-17 午间。*
 
 *本文为个人学习记录，不构成投资建议。市场有风险，投资需谨慎。*

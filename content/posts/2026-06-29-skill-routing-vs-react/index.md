@@ -2,14 +2,16 @@
 title: "Agent 系列日记 5：为什么 Skill 路由比 ReAct 控制器更适合个人助理"
 date: 2026-06-29
 publishDate: 2026-06-29
-description: "从 luck-agent 到 Hermes-lite，我花了两年时间才想清楚这个问题：80% 的请求不需要'思考'，只需要'路由'。"
+description: "从 luck-agent 到 Hermes-lite，我花了两年时间才想清楚这个问题：在确定性任务中优先路由，不预设处理比例。"
 tags: ["Agent", "Skill", "Architecture", "LLM", "Hermes"]
 categories: ["AI Agent", "个人助理智能体"]
 draft: false
-aliases: ["/posts/skill-routing-vs-react"]
+aliases:
+  - "/posts/skill-routing-vs-react/"
+  - "/posts/2026-07-07-skill-routing-reduces-agent-uncertainty/"
+lastmod: 2026-12-30
 ---
-
-> 从 luck-agent 到 Hermes-lite，我花了两年时间才想清楚这个问题：80% 的请求不需要"思考"，只需要"路由"。
+> 从 luck-agent 到 Hermes-lite，我花了两年时间才想清楚这个问题：很多规则明确的请求应该先尝试路由；具体比例需按任务集测量。
 
 ## 回顾：ReAct 控制器模式的困境
 
@@ -216,3 +218,8 @@ def handle_input(user_input):
 | 不确定 | 混合策略 | 路由优先，fallback 推理 |
 
 **不要迷信一个模式能解决所有问题。** 个人助理的核心不是"多智能"，而是在对的场景用对的方式。80% 的时候，一个 if-else 路由比大模型推理更好用。
+
+## 可复用的 Skill 卡与路由回退
+
+每个 Skill 指定场景、触发条件、输入 schema、预期输出、权限范围、成功判定、失败后的回退方式。路由命中后先校验必需参数，再执行稳定流程；命中多个或没有有效命中时明确澄清，不创建不存在的工具或从头无限规划。用已标注的实际任务统计命中、误路由、失败与人工复核，比较规则路径和开放式 ReAct 的成本；比例只是待验证的假设，不是所有个人助理的通用统计结论。
+

@@ -1,7 +1,7 @@
 ---
 title: "我的博客自动化发布SOP"
 date: 2026-05-09T04:30:40+08:00
-draft: false
+draft: true
 tags: ["自动化", "SOP", "博客", "Hugo", "Git"]
 description: "记录当前 Hugo 博客的发布 SOP：在源码仓库中写作、运行 Hugo 构建验证、提交并推送 main，由 GitHub Actions 部署到 GitHub Pages。"
 lastmod: 2026-06-30

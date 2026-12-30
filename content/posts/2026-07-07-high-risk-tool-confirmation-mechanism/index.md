@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "高风险工具必须在执行前展示动作、影响范围、回滚方式和确认点，避免个人助理把建议变成不可逆操作。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 工具让 Agent 有行动能力，也让错误有了现实后果。

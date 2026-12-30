@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "把个人助理智能体的失败分成理解、路由、工具、记忆、权限、环境和恢复七类，便于排查和复盘。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 如果不分类，Agent 失败看起来都像“模型不行”。

@@ -6,8 +6,11 @@ draft: false
 tags: ["AI Agent", "故障注入", "崩溃恢复", "幂等", "审计"]
 categories: ["AI Agent 工程实践"]
 description: "为什么正常成功路径不足以评估企业 Agent，以及如何测试审批通过/拒绝、取消、工具故障、worker 崩溃、进程重启和重复副作用防护。"
+aliases:
+  - "/posts/2026-07-01-agent-reliability-crash/"
+  - "/posts/agent-reliability-crash/"
+lastmod: 2026-12-30
 ---
-
 这是 [Agent 框架评测实验室系列](/posts/2026-09-18-agent-framework-evaluation-series/)第三篇。
 
 一个 Agent 在 demo 中完成任务，最能说明的是：这次模型、网络和工具刚好都没有出大问题。企业系统真正区分框架能力的地方，往往发生在错误之后。
@@ -135,3 +138,8 @@ PROBE_GROUPS = (
 企业评测最重要的原则不是“失败越少越好”，而是“失败必须可见、可归因，并在高风险边界上 fail closed”。
 
 下一篇：[从原始运行到排行榜：硬门、权重与统计陷阱](/posts/2026-09-18-agent-framework-evaluation-4-scoring-and-statistics/)。
+
+## 崩溃不一定意味着任务没执行
+
+检查点需要保存工作流协议状态和已经确认的外部副作用，不能只有聊天摘要。若写工具超时，可能外部已成功而本地未收到响应；恢复时先查询外部记录或使用绑定请求摘要的幂等键，明确成功、失败、未知。把可独立执行的任务拆小，并以持久化状态记录部分完成；重启后不必重做已验收步骤。故障测试同时记录恢复时长、重复动作和人工接管，不以“进程恢复”代替业务恢复。
+

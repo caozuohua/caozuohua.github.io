@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "QPC 用少量字段降低写入摩擦，让个人助理能记录问题、实践、概念和事实，而不是维护复杂知识库。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人知识库最大的问题通常不是容量，而是维护摩擦。

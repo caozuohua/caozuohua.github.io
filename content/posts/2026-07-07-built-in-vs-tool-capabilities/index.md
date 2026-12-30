@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "个人助理智能体不该把所有能力都塞进核心。稳定判断、路由和确认机制应内置，具体动作应交给工具。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理智能体的核心不应该越来越大。

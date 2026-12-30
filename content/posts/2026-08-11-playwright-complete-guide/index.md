@@ -6,9 +6,11 @@ description: "一篇面向新手的 Playwright 完整教程，涵盖环境搭建
 tags: ["Playwright", "Python", "Browser Automation", "E2E Testing", "Web Scraping"]
 categories: ["技术教程"]
 draft: false
-aliases: ["/posts/playwright-complete-guide"]
+aliases:
+  - "/posts/playwright-complete-guide/"
+  - "/posts/2026-09-13-playwright-guide/"
+lastmod: 2026-12-30
 ---
-
 ## 一、为什么选择 Playwright？
 
 Playwright 是微软于 2020 年开源的新一代浏览器自动化工具，如今已成为 E2E 测试和浏览器自动化领域的主流选择。与 Selenium 等传统工具相比，它有三个核心优势：
@@ -308,3 +310,8 @@ CMD ["pytest", "--browser=chromium"]
 - **API 参考**：[playwright.dev/python/docs/api/class-page](https://playwright.dev/python/docs/api/class-page)
 - **GitHub 仓库**：[github.com/microsoft/playwright](https://github.com/microsoft/playwright)
 - **Python 示例集**：[playwright.python](https://github.com/microsoft/playwright-python)
+
+## 浏览器任务的可靠性与边界
+
+进阶路线优先学习角色/标签等 Web-first locator、自动等待和明确状态断言，再处理网络拦截与 CI。固定脚本应对登录状态失效、超时和页面结构变化返回明确失败；智能体调用浏览器时只依据可见状态选择动作，使用标准接口追踪结果。登录、验证码、授权与外部提交遵守站点要求和用户确认；不将浏览器自动化描述为可以绕过访问限制。真实账号的凭据不得写入示例；MCP 调用的结果同样需要后验核验。
+

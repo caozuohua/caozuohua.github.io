@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "个人助理智能体常连接 API、面板和网关，必须保护密钥、收紧暴露面、避免日志泄露和无确认高风险动作。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理智能体一旦接入真实工具，就会碰到安全问题。

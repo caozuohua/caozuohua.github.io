@@ -1,7 +1,7 @@
 ---
 title: "个人博客框架完全指南：深入解析Hugo、对比Jekyll/Hexo及高效工具链"
 date: 2026-05-10T15:20:28+08:00
-draft: false
+draft: true
 tags: ["Hugo", "Blog", "Static Site Generator", "Jekyll", "Hexo", "GitHub Actions"]
 description: "解释静态网站生成器的基本原理，比较 Hugo、Jekyll、Hexo 等框架，并给出基于 GitHub Actions 的 Hugo 自动部署思路。"
 lastmod: 2026-06-30

@@ -5,7 +5,7 @@ publishDate: 2026-12-25T12:52:00+08:00
 description: "LiveCode 活码从第一天就按 Agent 优先设计：无状态 MCP 端点、免 key 公开 API、自助 API key 的 Agent 投码接口、动态 llms.txt 与 OpenAPI 3.1。"
 tags: ["AI Agent", "MCP", "Cloudflare Workers", "邀请码"]
 categories: ["技术分享"]
-draft: false
+draft: true
 ai:
   agent: "Muse"
   model: "Muse Spark 1.3"

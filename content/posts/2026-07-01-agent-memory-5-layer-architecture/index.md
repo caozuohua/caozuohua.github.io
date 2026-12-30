@@ -6,9 +6,14 @@ description: "一篇源码级拆解：Agent 的记忆系统怎么同时做到持
 tags: ["Agent", "Memory", "Hermes-Lite", "LLM", "Architecture"]
 categories: ["Agent", "个人助理智能体"]
 draft: false
-aliases: ["/posts/agent-memory-5-layer-architecture"]
+aliases:
+  - "/posts/agent-memory-5-layer-architecture/"
+  - "/posts/2024-04-20-agent-diary-series-4-memory-persistence/"
+  - "/posts/agent-diary-series-4-memory-persistence/"
+  - "/posts/2026-07-07-five-layer-memory-from-context-to-preference/"
+  - "/posts/2026-07-07-what-personal-agent-should-remember/"
+lastmod: 2026-12-30
 ---
-
 > 人类 chatbot 最尴尬的瞬间：第二次见面完全不认识你。Agent 的记忆系统怎么同时做到持久化、低成本、不丢上下文？我深入 Hermes-Lite 源码写了一个月，拆解出 5 层架构。
 
 ## 从「鱼的难题」开始
@@ -238,3 +243,18 @@ Hermes-Lite 的 5 层架构不一定是最好的方案，但它是一个经过�
 ---
 
 *源码基于 Hermes Agent 开源项目（Nous Research），截至 2026 年 6 月。*
+
+## 五类信息与存储取舍
+
+实现层的五层结构与业务记忆分类是两个维度，不应强行一一对应。业务上先区分：
+
+| 信息 | 生命周期与写入规则 |
+|---|---|
+| 本轮上下文 | 临时，用于当前决策，任务结束后按策略压缩或清除 |
+| 任务状态 | 记录已完成、待确认、已执行的动作，恢复时核对外部结果 |
+| 用户偏好 | 只保存稳定且明确的偏好，支持更正 |
+| 稳定事实 | 带来源与核验日期，变化时替换而非无界追加 |
+| 长期知识/经验 | 按需检索，保留为何当时的方案有效及适用条件 |
+
+纯文本适合小量、低并发、需要人工读取的资料；SQLite 适合本地结构化查询；远端 libSQL 须评估网络、凭据与费用；Redis 可以按配置持久化，但不等于适合当作唯一长期事实库。选择基于恢复需求、索引维护和权限隔离，不以技术名气决定。未经核实的推断不写成稳定事实。具体实现见上文，其他方案的限制和成本需要独立测试。
+

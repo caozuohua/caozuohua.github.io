@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "债基不等于无风险，二级债不等于稳稳增强，红利低波 ETF 也仍然有权益风险。"
 tags: ["理财", "基金", "资产配置", "AI工具", "个人知识系统"]
 categories: ["稳健理财工具"]
-draft: false
+draft: true
 ---
 
 稳健组合里常见三类产品：债基、二级债、红利低波 ETF。

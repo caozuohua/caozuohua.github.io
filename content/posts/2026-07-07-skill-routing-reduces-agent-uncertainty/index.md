@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "基于个人助理场景解释 Skill 路由的价值：用明确技能、触发词、输入输出边界减少无约束推理和乱调用工具。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理的很多任务，不需要重新发明推理过程。

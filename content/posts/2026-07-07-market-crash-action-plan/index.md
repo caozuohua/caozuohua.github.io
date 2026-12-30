@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "极端行情中最重要的是提前写好动作规则：什么都不做、暂停买入、分批补仓、再平衡或降低风险。"
 tags: ["理财", "基金", "资产配置", "AI工具", "个人知识系统"]
 categories: ["稳健理财工具"]
-draft: false
+draft: true
 ---
 
 下跌时最难做决定。

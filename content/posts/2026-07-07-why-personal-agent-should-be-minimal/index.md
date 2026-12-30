@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "个人助理智能体不应该一开始追求大而全。长期可用的关键是少组件、少权限、强日志和可人工接管。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理智能体最容易犯的错误，是一开始就做成平台。

@@ -6,8 +6,11 @@ description: "装机量榜首（86,140）的 Self-Improving Agent 技能源码�
 tags: ["AI Agent", "Prompt Engineering", "技能解剖", "自我改进"]
 categories: ["技术分享"]
 draft: false
+aliases:
+  - "/posts/2024-04-12-agent-diary-series-3-self-evolution-dynamic-tools/"
+  - "/posts/agent-diary-series-3-self-evolution-dynamic-tools/"
+lastmod: 2026-12-30
 ---
-
 # Agent 技能解剖（三）：Self-Improving Agent——从纠错日志到规则晋升
 
 > 前两篇解决的是一致性问题：怎么把记忆存成数据、怎么用 schema 约束它。
@@ -281,3 +284,10 @@ OpenClaw 平台上的版本更有工程含量。它在 `agent:bootstrap` 事件�
 | 四 | [Proactive Agent](/posts/2026-09-28-agent-skill-anatomy-04-proactive/) | 上下文存活的四个协议与主动性边界 |
 
 > 数据说明：文中指标为 2026-09-28 从 SkillHub 聚合市场抓取的快照；代码与注入文本结论基于当日下载的 `self-improving-agent` v3.0.24 技能包，可用 `lightmake.site/api/v1/download?slug=self-improving-agent` 复核。
+
+## 动态工具：先组合，再考虑生成
+
+旧版个人助理尝试把能力缺口转成临时工具。更稳的顺序是先检查现有工具能否组合，确认确实没有能力再生成脚本。动态工具需有输入输出 schema、明确资源范围、权限等级、超时、错误返回和生命周期（仅本次会话或经审核持久注册）。使用合成输入验证，不让生成的新工具直接接触真实密钥、生产数据或递归调用创建器。
+
+注册并不意味着可以自动执行：新工具须通过独立的策略和测试门。记录版本、创建理由、验证结果和清理方式；不能验证安全性或有效性时保持为候选。这样才能把“自我进化”从盲目增加动作空间变成有证据的能力晋升。
+

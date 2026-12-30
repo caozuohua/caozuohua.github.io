@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "个人助理的可靠性不是承诺永不出错，而是让错误可见、可追踪、可恢复，并明确哪些动作必须由人负责。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理不可能永不出错。

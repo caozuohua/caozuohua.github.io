@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "多 Agent 协调只有在任务角色明确、状态可共享、失败可隔离时才值得引入。个人助理多数任务不需要多 Agent。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 多 Agent 听起来很强，但不一定适合个人助理。

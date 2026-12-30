@@ -6,9 +6,16 @@ description: "过去两年几乎每个团队都做过能跑通的 Agent demo，�
 tags: ["AI Agent", "智能体架构", "生产级", "Human-in-the-Loop", "可观测性", "确定性路由"]
 categories: ["个人助理智能体"]
 draft: false
-aliases: ["/posts/production-grade-agent-core-capabilities"]
+aliases:
+  - "/posts/production-grade-agent-core-capabilities/"
+  - "/posts/2024-04-05-agent-diary-series-2-controller-lifecycle/"
+  - "/posts/agent-diary-series-2-controller-lifecycle/"
+  - "/posts/2026-07-01-agent-governance-accountability/"
+  - "/posts/agent-governance-accountability/"
+  - "/posts/2026-07-02-multi-agent-governance/"
+  - "/posts/multi-agent-governance/"
+lastmod: 2026-12-30
 ---
-
 过去两年，几乎每个技术团队都做过一个能"跑通"的智能体 demo——接几个工具，套一层 ReAct 循环，输入一句自然语言，输出一堆看起来很智能的行为。这类 demo 做起来不难，难的是下一步：把它交给真实用户，接入真实系统，让它在没有人盯着的情况下，连续跑几个月不出岔子。
 
 这中间隔着的，不是"模型能力"的鸿沟，而是**可预测性**的鸿沟。一个 demo 智能体可以偶尔走神、偶尔重试、偶尔给出一个"看起来合理但其实跑偏"的答案，反正是演示，出了问题重跑一次就好。但生产系统不允许这种随机性——尤其是当智能体接触的是资金、客户数据、生产环境配置这类不可逆操作的时候。
@@ -103,3 +110,12 @@ action_type: tool_call | clarify | cannot_proceed | done
 - Agentic AI's Enterprise Tipping Point — FifthRow
 - Top 15 AI Agent Frameworks in 2026 — Pickaxe
 - Top Agentic Frameworks for Building Applications 2026 — JetBrains Blog
+
+## 工程边界：控制循环、权限和治理
+
+将控制器实现为有状态的有限循环：接收输入 → 识别意图 → 路由/校验工具 → 执行 → 验证观察结果 → 终止或继续。会话生命周期（创建、活跃、空闲、重置、销毁）与任务生命周期（计划、执行、验证、恢复、完成）分开；重置会话不应抹掉尚未确认的任务状态。连续无进展、超出预算或权限不明确时必须停止，不把超时当成功。
+
+治理不等于给模型一份安全提示。控制措施应落实到工具接口和运行时：最小权限、资源/租户隔离、读写权限分离、按动作审批、可追溯的执行记录、速率/成本上限与人工接管。独立 worker 不能因为同属一条工作流就共享万能密钥。审计需要回答谁请求、谁批准、哪个对象实际改变、使用了什么策略版本、结果是否经验证；不记录无必要的个人数据或密钥。
+
+将模型的计划、执行器观测和经验证的最终结果分层存储。业务责任由有权决定和审核的人承担，系统负责保存证据和防止越权；不能仅凭 Agent 自述证明责任已经闭环。
+

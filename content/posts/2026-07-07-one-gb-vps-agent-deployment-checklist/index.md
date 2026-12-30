@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "整合 Hermes-lite 裁剪和 VPS 安全经验，给出一份 1GB VPS 上部署个人助理智能体的前中后检查清单。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 1GB VPS 可以跑个人助理智能体，但前提是别把它当大服务器用。

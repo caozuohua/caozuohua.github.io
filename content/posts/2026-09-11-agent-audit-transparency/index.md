@@ -5,7 +5,7 @@ publishDate: 2026-09-11
 description: "如何通过解耦审计层与执行层，在确保模型执行力的同时实现可溯源、防篡改的 Agent 行为透明度审计。"
 tags: ["Agent", "Audit", "Transparency", "LLM", "Architecture"]
 categories: ["技术架构"]
-draft: false
+draft: true
 aliases: ["/posts/agent-audit-transparency"]
 ---
 

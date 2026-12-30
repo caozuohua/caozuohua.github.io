@@ -6,9 +6,11 @@ description: "试过 Obsidian 的标签体系、Notion 的数据库、Logseq 的
 tags: ["QPC", "Knowledge", "PKB", "Productivity", "Minimalism"]
 categories: ["方法论", "个人助理智能体"]
 draft: false
-aliases: ["/posts/qpc-minimal-knowledge-base"]
+aliases:
+  - "/posts/qpc-minimal-knowledge-base/"
+  - "/posts/2026-07-07-qpc-four-fields-for-personal-agent/"
+lastmod: 2026-12-30
 ---
-
 > 试过 Obsidian 的标签体系、Notion 的数据库、Logseq 的 graph view，最后发现：知识库的最大敌人不是容量，是维护摩擦。
 
 ## 为什么不做"完美知识库"？
@@ -229,3 +231,8 @@ QPC 的核心设计原则：
 这套设计支持我从 0 到 199 条记录，两年内没有经历过任何"标签体系崩溃"或"字段爆炸"。
 
 **如果你的知识库总是在 30 条左右就放弃，可能不是你的问题，是字段太多了。**
+
+## QPC 与 Agent 记忆的分工
+
+Question（问题）、Practice（实践）、Concept（概念）、Fact（事实）是知识条目类型，而非要求每条同时写四段。写入时保留可检索的主题与证据来源；遇到相同事实修订旧条目而非堆叠重复笔记。对短期任务状态使用单独的任务记录，未经确认的推断不写成事实。验收关注写入成本、查询是否找回原条目及长期维护摩擦，而不仅是知识条数。
+

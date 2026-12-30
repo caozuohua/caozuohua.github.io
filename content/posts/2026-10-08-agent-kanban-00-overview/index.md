@@ -10,8 +10,12 @@ ai:
   agent: "WorkBuddy"
   model: "DeepSeek-V4.1-Flash"
   provider: "DeepSeek"
+aliases:
+  - "/posts/2026-07-01-agent-multi-agent-coordination/"
+  - "/posts/agent-multi-agent-coordination/"
+  - "/posts/2026-07-07-when-multi-agent-is-needed/"
+lastmod: 2026-12-30
 ---
-
 # 给本地 Agent 造一块看板（一）：总览——看板只是壳，调度与验收才是本体
 
 > 本系列共八篇，用同一套评价框架横向解剖 20 个开源任务看板 / 编排项目。
@@ -217,3 +221,10 @@ graph LR
 - 六、[多 Agent 工作台派：派单模型与认领模型的分野](/posts/2026-10-08-agent-kanban-05-agent-workbench/)
 - 七、[平台内置派：当看板成为 Agent 运行时的一等公民](/posts/2026-10-08-agent-kanban-06-platform-native/)
 - 八、[日落的教训与横向对照](/posts/2026-10-08-agent-kanban-07-sunset-and-synthesis/)
+
+## 何时值得引入多个 Agent
+
+三种常见协调模式分别是中心调度（orchestrator/worker）、流水线（前一步产物交给后一步）、对等协作（多个角色互相提供状态或协商）。选型看任务是否能拆为明确输入输出、状态是否可共享且有写入边界、失败是否可隔离。单一 Skill 可以完成且容易人工接管的任务先不要拆。
+
+并发并不天然提升结果质量：信息孤岛、级联错误、责任不清，以及模型调用和串行等待会增加成本。共享任务状态、交叉核验、端到端 trace 和并发上限应随任务复杂度增加；计算各方案最终被验收的任务数和全部执行/重试/复核成本。看板只有在能表达这些状态时才有意义。
+

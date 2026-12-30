@@ -334,7 +334,7 @@ mem0 官网宣称"比 OpenAI memory 准确率高 26%、token 少 90%"。查论�
 如果你对"记忆层"这个主题感兴趣，站内还有三篇相关的：
 
 - [Agent 的记忆：Hermes-Lite 如何用 5 层结构解决「鱼的难题」](/posts/2026-07-01-agent-memory-5-layer-architecture/) —— 从设计视角看记忆分层，与本文的"部署代价"视角互补
-- [记忆系统的五层结构：从上下文到长期偏好](/posts/2026-07-07-five-layer-memory-from-context-to-preference/) —— 什么该记、什么该忘
+- [Agent 的记忆：Hermes-Lite 如何用 5 层结构解决「鱼的难题」](/posts/2026-07-01-agent-memory-5-layer-architecture/) —— 什么该记、什么该忘
 - [Agent 技能解剖（一）：Agent Memory——把「记住」做成数据层](/posts/2026-09-28-agent-skill-anatomy-01-memory/) —— 另一个记忆实现，同样是源码级拆解
 
 ## 附：本次调研的验证方式

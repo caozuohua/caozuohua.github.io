@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "个人助理的记忆系统可以分成当前上下文、任务状态、用户偏好、稳定事实和长期知识五层。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理需要记忆，但不能什么都记。

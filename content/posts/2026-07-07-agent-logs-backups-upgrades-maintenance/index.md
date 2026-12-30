@@ -5,7 +5,7 @@ publishDate: 2026-07-07
 description: "个人助理智能体长期运行需要维护手册：日志、备份、故障恢复、升级、安全检查和人工接管流程。"
 tags: ["AI Agent", "Hermes-lite", "个人助理", "QPC", "Skill Routing"]
 categories: ["个人助理智能体"]
-draft: false
+draft: true
 ---
 
 个人助理智能体不是写完就结束。

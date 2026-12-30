@@ -6,8 +6,11 @@ description: "以 curl 8.22.0 为基线，系统梳理 curl 在 LLM 接口调试
 tags: ["curl", "AI", "Agent", "LLM", "API 调试", "Linux", "网络诊断"]
 categories: ["技术分享"]
 draft: false
+aliases:
+  - "/posts/2026-07-05-ai-agent-cli-combo/"
+  - "/posts/ai-agent-cli-combo/"
+lastmod: 2026-12-30
 ---
-
 # curl 不止是下载工具：AI 与 Agent 开发中的十二类实战场景
 
 多数人学 curl 的第一课是"下载文件"，此后便把它归类为 wget 的同类。但在 AI 与 Agent 工程中，curl 的角色完全不同：它是唯一一个**在协议层完全透明、零依赖、可在任何环境逐字复现**的 HTTP 客户端。当需要回答"这个模型接口到底返回了什么""延迟究竟卡在哪一段""Agent 的工具调用为什么静默失败"时，curl 往往比任何 SDK 都更快给出答案——因为它不隐藏任何东西。
@@ -424,3 +427,8 @@ curl 在 AI 与 Agent 工程中的价值，可以归纳为三条：
 ---
 
 *延伸阅读：[别把 2B 当小号 GPT-4：llama.cpp + Qwen 2B 的六种实战玩法](/posts/2026-09-13-llamacpp-qwen2b-local-playbook/)——其中涉及的本地推理端点，正是本文第一节速查表的调试对象。*
+
+## CLI 组合：先用每一层做一件事
+
+找文件可用 `fd`，搜索内容可用 `rg`，JSON 用 `jq`，交互选取用 `fzf`。组合工具的价值不是减少代码行，而是保留每一步可检查的输入输出。处理已脱敏项目时先做只读搜索，确认匹配范围再修改；批量替换要区分命令退出状态和结果数量，并重新检索验证。不要把完整密钥放进命令参数、日志或报告，复杂转义问题见 [Shell 转义歧义解析](/posts/2026-07-06-shell-escaping-ambiguity/)。
+

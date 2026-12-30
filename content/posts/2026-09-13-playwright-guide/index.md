@@ -5,7 +5,7 @@ publishDate: 2026-09-13
 description: "一份详尽的 Playwright 进阶路线图，从 Web-First 定位器到 LLM Agent 浏览器控制，教你如何用 Playwright 打造智能自动化系统。"
 tags: ["Playwright", "自动化", "AI Agent", "前端测试", "Python"]
 categories: ["技术分享"]
-draft: false
+draft: true
 ---
 
 # 从自动化到智能化：Playwright 全栈进阶指南

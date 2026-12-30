@@ -5,9 +5,20 @@ draft: false
 tags: ["AI Agent", "Agent Framework", "LangGraph", "OpenAI Agents", "评测", "可靠性"]
 categories: ["AI Agent 工程实践"]
 description: "Agent Framework Lab V2 RC 的工程复盘：耐久运行时、审批、崩溃恢复、工具幂等、模型成本、可注入任务和加权横向评测中，真正容易出错的地方，以及可以直接复用的代码。"
-lastmod: 2026-09-17
+lastmod: 2026-12-30
+aliases:
+  - "/posts/2026-07-01-agent-hallucination-deep-dive/"
+  - "/posts/agent-hallucination-deep-dive/"
+  - "/posts/2026-07-01-agent-tool-call-failure/"
+  - "/posts/agent-tool-call-failure/"
+  - "/posts/2026-07-01-agent-uncertainty-planning/"
+  - "/posts/agent-uncertainty-planning/"
+  - "/posts/2026-07-07-agent-tool-failure-degradation/"
+  - "/posts/2026-07-07-from-hallucination-to-accountability/"
+  - "/posts/2026-07-07-personal-agent-failure-taxonomy/"
+  - "/posts/2026-09-11-agent-audit-transparency/"
+  - "/posts/agent-audit-transparency/"
 ---
-
 很多 Agent demo 的成功标准是：“模型能调用工具，最后返回一个答案。”
 
 > 本文现作为[《Agent 框架评测实验室系列》](/posts/2026-09-18-agent-framework-evaluation-series/)的代码型伴读；系列正文进一步讨论公平赛道、企业场景、故障证据、评分统计和项目演进。
@@ -339,3 +350,22 @@ for job in restored.list():
 Lab V2 RC2 可以作为受控单机 RC 继续观察，还不能称为 GA。当前 GA 门槛包括任意自定义工具的隔离插件协议、交互式可视化、多次重复统计、ground truth preflight，以及 Windows live recovery、备份自动化、签名/SBOM 和多 worker 协调。
 
 项目实现和测试代码见 [agent-framework-lab](https://github.com/caozuohua/agent-framework-lab)，RC2 观察报告见 [validation-2026-09-17-rc-observation.md](https://github.com/caozuohua/agent-framework-lab/blob/agent/deep-dive-v1/docs/validation-2026-09-17-rc-observation.md)。
+
+## 一张失败分诊表：从观察到处置
+
+缺少事实、工具参数错误、任务失败是不同问题。把失败类型与证据、能否安全重试绑定，避免统一交给模型“反思”。
+
+| 类型 | 可核验表现 | 首选处置 |
+|---|---|---|
+| 理解 | 目标、对象、验收条件不符 | 澄清或重读任务契约 |
+| 路由/规划 | 选错 Skill；环境已变而执意执行；反复无进展重规划 | 检查假设，限制重规划和步数 |
+| 工具 | 参数不合法、超时、HTTP/业务码错误、返回为空 | 强类型校验；分类错误、有限重试与熔断 |
+| 记忆/事实 | 旧事实覆盖新事实、引文缺失、推理结论前后矛盾 | 检查版本和来源，标不确定；禁止把推测写成事实 |
+| 权限 | 错用身份或超出授权 | 停止，重新确认目标和具体动作 |
+| 环境 | 依赖、网络、文件、配额或工作区状态改变 | 保存证据，使用经许可的替代路径或询问 |
+| 恢复 | 部分完成、重复写入、不可确定外部结果 | 重放状态，先查询外部结果，避免无条件重跑 |
+
+静默错误比显式失败更严重：工具声称成功但业务结果未发生，需要后置验证（实际记录 ID、文件、订单状态等）。事实性、逻辑性、一致性错误可在分步验证时被拦截；结构化输出仅限制形状，不证明内容为真。对连续空结果或相同失败设置停机条件，只有可安全重试的故障才重试，明确失败/未知的执行不自动重复副作用。
+
+审计应在模型之外捕获：dispatcher 为运行分配 trace ID，记下输入摘要、工具名称、权限判定、实际响应与时间，以及恢复/人工处置链。普通日志或“与执行器解耦”本身不保证防篡改；需要独立写入权限、可验证完整性和复核机制。详见上文事件账本设计，未实测的机制不宣称已验收。
+

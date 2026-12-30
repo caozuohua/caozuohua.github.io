@@ -5,7 +5,7 @@ publishDate: 2026-07-05
 description: "如何用 fd、ripgrep、jq、fzf 等现代 CLI 工具，解决 Agent 开发中代码搜索、日志分析、状态提取等高频问题——你也能秒变 Shell 高手。"
 tags: ["AI", "Agent", "CLI", "Linux", "Workflow"]
 categories: ["Agent 工具链"]
-draft: false
+draft: true
 aliases: ["/posts/ai-agent-cli-combo"]
 ---
 
