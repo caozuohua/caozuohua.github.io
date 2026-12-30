@@ -1,239 +1,66 @@
 ---
-title: "VPS 安全加固：从 0 到三层防御实战记录"
+title: "VPS 安全加固实战：三层防御与验证边界"
 date: 2026-06-29
 publishDate: 2026-06-29
-description: "一台裸奔的海外 VPS，跑着 new-api、x-ui、Hermes Agent 三个服务，端口审计发现 3000 + 50404 公网监听——我是怎么一步步把它变成铁桶的。"
+description: "复盘历史 VPS 端口与账号审计问题，梳理云防火墙、服务监听、容器网络三层防护，并区分观察结果、配置变更和实际验证。示例已脱敏。"
 tags: ["VPS", "Security", "GCP", "iptables", "Docker"]
 categories: ["DevOps"]
 draft: false
 aliases: ["/posts/vps-security-hardening"]
+lastmod: 2026-12-30
 ---
+> 2026 年 6 月的历史运维复盘，本文已移除可关联到具体主机的服务端口、管理路径与配置细节，不代表目前的线上配置。
 
-> 一台裸奔的海外 VPS，跑着 new-api、x-ui、Hermes Agent 三个服务，端口审计发现 3000 + 50404 公网监听——我是怎么一步步把它变成铁桶的。
+## 事故背景：外部可访问不等于得到授权
 
-## 背景：一台裸奔的 VPS
+整理一台云主机时，通过自己控制的外部探测点看到若干管理服务可达。随后后台审计发现多个陌生账号及弱凭据、开放注册等问题。陌生注册是需要调查的信号，不单凭账号名称断言恶意入侵或数据泄露。
 
-上个月整理 GCP 免费赠金 VPS，发现上面跑着：
+处理顺序：先确认自己有控制台和恢复权限，保存配置和审计记录；限制外部暴露，核对业务仍可用，再分项调查、处理异常账号和轮换凭据。
 
-- **new-api**（端口 3000）— AI API 代理网关
-- **x-ui**（端口 50404）— 代理面板
-- **Hermes Agent**（内部端口）— 个人 AI 助理
+## 第一层：云防火墙
 
-三个服务全部 `0.0.0.0` 绑定，直接暴露在公网。用 `nmap` 扫了一下自己的 IP：
+云层入站规则以实际网络、目标标签/实例及来源范围为准。历史踩坑是创建了规则却没应用到目标实例，导致外部可达性并未改变。先只读查看规则、优先级和实例范围，从获准的探测端核对具体入口。变更前保留管理连接和回滚路径，确认实际命中规则。
 
-```
-$ nmap -Pn <my-ip>
-PORT      STATE SERVICE
-3000/tcp  open  ppp
-50404/tcp open  unknown
-```
+一次连接超时只说明当次从某个来源的探测未完成，不能证明所有接口、IPv6 或其他网络路径均被挡住。
 
-更要命的是，new-api 后台后来审计发现了 **7 个陌生 bot 账号**，说明已经被扫到了。ROOT_PASSWORD 还是默认的弱密码。
+## 第二层：服务监听及认证
 
-这篇文章记录我从"裸奔"到"三层防御"的完整过程，每一步都是真实踩坑后的总结。
+管理面应按需求绑定 loopback 或受限管理网络；公开服务与管理服务分离，使用独立认证、TLS、最小权限及访问控制。仅用随机管理路径不能代替认证。配置是否真正生效须核对实际 socket 与应用健康，而非只看 systemd 配置。
 
-## 第一层：GCP Firewall — 在流量进主机前挡住
-
-**核心思路**：在 GCP 层面直接拒绝，流量根本不到你的主机。
-
-GCP Firewall 支持按 **instance tag** 匹配规则。我先创建了一个 tag `secure-server`，然后写规则：
+只读观察命令（不修改防火墙或服务）：
 
 ```bash
-# 拒绝所有入站，只允许特定端口
-gcloud compute firewall-rules create deny-all-ingress \
-  --direction=INGRESS \
-  --priority=65534 \
-  --network=default \
-  --action=DENY \
-  --rules=all \
-  --target-tags=secure-server \
-  --source-ranges=0.0.0.0/0
+ss -lntup
+systemctl status <SERVICE>
 ```
 
-**踩坑**：规则创建后测试 `nc -zv <ip> 3000`，发现还是通的。排查半小时发现——**instance 没打 tag**。规则存在但没 target，等于没配。
+从主机本地验证服务，再从授权外部探测端验证需要开放的入口与不该公开的入口。禁止在未授权的主机上扫描。示例中的 SERVICE 为占位符。
+
+## 第三层：容器网络隔离
+
+Docker bridge 的已发布端口可能经过转发和 NAT，而不走主机 INPUT 链。对采用 iptables backend 的环境，检查 DOCKER-USER 和 Docker 自动维护的规则；nftables 等不同 backend 的机制不完全相同。参照 [Docker 官方防火墙说明](https://docs.docker.com/engine/network/packet-filtering-firewalls/) 与 [iptables backend 文档](https://docs.docker.com/engine/network/firewall-iptables/)。
 
 ```bash
-# 给 instance 打 tag
-gcloud compute instances add-tags <instance-name> \
-  --tags=secure-server \
-  --zone=<zone>
-```
-
-打完 tag 再测，`nc` 直接 timeout，第一层生效。
-
-**验证方法**：
-
-```bash
-$ nc -zv -w 3 <my-ip> 3000
-# timeout = 成功挡住
-```
-
-## 第二层：Port Bind — 让服务只监听 localhost
-
-**核心思路**：即使防火墙被绕过，服务本身也不监听公网 IP。
-
-### new-api 改 systemd unit
-
-```ini
-# /etc/systemd/system/new-api.service
-[Service]
-# 原来：Environment="BIND_ADDRESS=0.0.0.0:3000"
-# 改成：
-Environment="BIND_ADDRESS=127.0.0.1:3000"
-```
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart new-api
-```
-
-### x-ui 的情况
-
-x-ui 面板默认绑定 `0.0.0.0`，改配置路径在 `/root/x-ui/config.json`。但 x-ui 的 Reality 出站配置有个坑——**面板给的 vless:// 链接和二维码信息不准确**，IP/端口/公钥需要手动核实后重设。
-
-```bash
-# 查看实际监听
-ss -tlnp | grep -E '3000|50404'
-# 期望输出：127.0.0.1:3000（new-api 已改好）
-#          0.0.0.0:50404（x-ui 仍监听公网，靠第一层保护）
-```
-
-**为什么 x-ui 可以不改？** 因为第一层 GCP Firewall 已经挡住了 50404 的公网访问。这就是纵深防御——单层失效不影响整体。
-
-## 第三层：iptables DOCKER-USER — 内核层兜底
-
-**核心思路**：Docker 容器会绕过 ufw/iptables 的 INPUT 链，必须在 DOCKER-USER 链上做规则。
-
-### 为什么需要第三层？
-
-Docker 的网络架构有个特点：容器流量走的是 `FORWARD` 链，不是 `INPUT` 链。你在 ufw 里配的规则对 Docker 容器完全无效。
-
-```bash
-# 查看 Docker 是否绕过了 ufw
+docker ps --format '{{.Names}} {{.Ports}}'
 sudo iptables -L DOCKER-USER -n -v
-# 默认是空的，所有流量都放行
 ```
 
-### 编写加固脚本
+不得直接清空整条规则链后默认丢弃所有转发，这可能破坏出站、容器间通信和现有业务。先在隔离网络确认流量方向与必要的 DNS、依赖服务和返回流量，再按接口/地址/协议制定最窄规则，并验证重启后的实际效果。systemd unit 启用不等于 Docker 每次重启都会重新施策。
 
-```bash
-#!/bin/bash
-# /usr/local/bin/iptables-hardening.sh
+## 账号审计与恢复
 
-# 清空 DOCKER-USER 链
-iptables -F DOCKER-USER 2>/dev/null || iptables -N DOCKER-USER
+- 先导出经授权的审计记录，逐项确认异常账户、权限、最后活动与可能的副作用；保留证据，不按用户名模式批量删用户。
+- 按应用支持的管理接口停用经核实的异常账号、限制注册，检查会话/令牌吊销、凭据轮换和恢复路径。不要在日志或博客中打印密钥。
+- 重新验证必要业务链路；若有证据表明数据被访问或修改，再按事件处理流程升级。
 
-# 允许已建立的连接
-iptables -A DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+## 端到端核对
 
-# 允许 localhost 互访
-iptables -A DOCKER-USER -i lo -j RETURN
+| 层级 | 验收 | 常见失效 |
+|---|---|---|
+| 云规则 | 授权探测端观察实际可达性 | 标签/优先级/网络对象错误 |
+| 进程监听 | 本地服务健康、管理面不露公网 | 绑定错误、配置被恢复、反向代理外露 |
+| 容器 | 允许流量正常、受限路径被拒 | NAT 路径误判、规则覆盖、重启后丢失 |
+| 账号 | 最小授权、审计与恢复可用 | 历史令牌、弱认证、开放注册 |
 
-# 拒绝 Docker 容器访问内部网络（防止 SSRF）
-iptables -A DOCKER-USER -d 10.0.0.0/8 -j DROP
-iptables -A DOCKER-USER -d 172.16.0.0/12 -j DROP
-iptables -A DOCKER-USER -d 192.168.0.0/16 -j DROP
+纵深防御的价值是把一种控制的失效限制到可观察的范围，但只有各层真正在目标流量路径生效时才成立。本文不宣称免疫扫描，也没有重新测试作者当前主机。
 
-# 默认拒绝其他入站
-iptables -A DOCKER-USER -j DROP
-```
-
-### 自愈机制：iptables-hardening.service
-
-**踩坑**：主机重启、Docker 重启或网络规则被其他脚本重写后，DOCKER-USER 链上的自定义规则可能缺失。不要假设规则永远存在，重启后必须验证。
-
-```ini
-# /etc/systemd/system/iptables-hardening.service
-[Unit]
-Description=iptables DOCKER-USER hardening
-After=docker.service
-Wants=docker.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/iptables-hardening.sh
-RemainAfterExit=yes
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-# 开机自启 + Docker 重启后自动恢复
-sudo systemctl enable --now iptables-hardening.service
-```
-
-## 额外加固：攻击者真的来了
-
-端口加固做完后，我回头审计 new-api 后台，发现了更严重的问题：
-
-### 被入侵痕迹
-
-- **7 个陌生 bot 账号**：用户名格式 `bot_xxxx`，注册时间集中在某三天
-- **ROOT_PASSWORD 弱密码**：还是部署时的默认值
-- **注册功能未关闭**：任何人都能注册新账号
-
-### 一键修复
-
-```bash
-# 1. 关闭注册
-# new-api 后台设置 → REGISTER_ENABLED=false
-
-# 2. 删除攻击者账号（通过 API 或数据库直接操作）
-sqlite3 /opt/new-api/data/new-api.db \
-  "DELETE FROM users WHERE username LIKE 'bot_%';"
-
-# 3. 改 ROOT_PASSWORD 为 47 字符随机 token
-openssl rand -base64 35
-
-# 4. 验证
-sqlite3 /opt/new-api/data/new-api.db \
-  "SELECT username, created_at FROM users WHERE username LIKE 'bot_%';"
-# 应返回 0 行
-```
-
-### x-ui 加固
-
-```bash
-# 改 x-ui 登录路径为随机 secret path
-# 原来：面板路径 /admin
-# 改成：面板路径 /a1b2c3d4e5f6/
-# 效果：扫描器扫 /admin 直接 404
-```
-
-## 总结：纵深防御思维
-
-| 层级 | 机制 | 防什么 | 失效场景 |
-|------|------|--------|----------|
-| 第一层 | GCP Firewall + instance tag | 公网扫描、暴力破解 | tag 未打、规则优先级错 |
-| 第二层 | 服务绑定 127.0.0.1 | 服务被直接访问 | 配置被改、新服务默认 0.0.0.0 |
-| 第三层 | iptables DOCKER-USER | Docker 容器被横向穿透 | Docker restart 后规则丢失 |
-
-**核心原则**：任何单层失效，其他层仍然兜住。
-
-### 端到端验证清单
-
-```bash
-# 1. 公网扫描应该全 timeout
-nc -zv -w 3 <my-ip> 3000  # timeout ✓
-nc -zv -w 3 <my-ip> 50404  # timeout ✓
-
-# 2. 本地服务正常
-curl -s http://127.0.0.1:3000/api/status  # 200 ✓
-
-# 3. Docker 容器无法访问内网
-docker run --rm alpine ping -c 1 192.168.1.1  # 不通 ✓
-
-# 4. 加固服务在运行
-systemctl is-active iptables-hardening.service  # active ✓
-```
-
-### 适用场景
-
-这套方案适合所有跑海外 VPS 的个人开发者：
-
-- 跑 AI API 代理（new-api / one-api）
-- 跑代理服务（x-ui / 3x-ui）
-- 跑个人服务（博客、Agent、监控）
-
-**不需要企业级安全设备，一台 $5/月的 VPS 也能做到基本免疫公网扫描。**

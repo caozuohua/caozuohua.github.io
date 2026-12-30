@@ -2,12 +2,14 @@
 title: "设计一个极简资源占用的个人助理智能体"
 date: 2026-10-23
 publishDate: 2026-10-23
-description: "如何为 512MB 内存、1 核 vCPU 的低配机器设计一个常驻内存小于 80MB 的个人助理智能体。"
+description: "面向 512MB 内存、1 核 vCPU 机器的个人助理设计预算与验证清单；50–80MB 常驻为目标估算，非实测结果。"
 tags: ["Agent", "Architecture", "Optimization", "SQLite"]
 categories: ["Tech"]
 draft: false
 aliases: ["/posts/minimal-agent-for-low-resource"]
+lastmod: 2026-12-30
 ---
+> **口径说明**：50–80MB 常驻是设计预算，不是已经获得的样机测试值。浏览器峰值可能超过整机可用内存，因此需实测或外置浏览器任务。
 
 在资源受限的环境（例如 512MB 内存、1 个共享 vCPU 的 VPS）中部署 AI 智能体，最大的挑战不是模型推理能力，而是**常驻进程的内存占用**与**不可控的运行开销**。
 
@@ -38,7 +40,7 @@ aliases: ["/posts/minimal-agent-for-low-resource"]
 
 #### 4. 安全与可观测性
 *   **安全**：凭证与 Agent 核心进程分离，由工具层独立持有，Agent 仅发起请求。
-*   **可观测性**：使用 SQLite 表记录日志并配合日志轮转，不本地部署 Langfuse，需要可视化时利用云端免费版。
+*   **可观测性**：使用 SQLite 表记录日志并配合日志轮转，暂不部署重型观测平台；如需外部观测，另核验当期费用及数据授权。
 
 ### 三、 资源预算表（估算）
 
@@ -50,7 +52,7 @@ aliases: ["/posts/minimal-agent-for-low-resource"]
 | **浏览器任务峰值** | 额外 300–500MB（限 1 并发） |
 | **磁盘占用** | <200MB (含依赖) |
 
-**硬限制方案**：写入 `systemd` 配置（`MemoryMax=400M`, `CPUQuota`, `TasksMax`），并配少量 `zram`。超限时由 systemd 杀掉子进程，确保主进程稳健。
+**硬限制方案**：写入 `systemd` 配置（`MemoryMax=400M`, `CPUQuota`, `TasksMax`），并配少量 `zram`。MemoryMax 约束整个 service cgroup，超限并不保证只杀子进程或主进程存活；浏览器等重任务需要独立内存边界、回退和恢复测试。
 
 ### 四、 框架取舍
 
@@ -66,3 +68,8 @@ aliases: ["/posts/minimal-agent-for-low-resource"]
 
 ---
 *本文基于 Hermes-Lite 自动化运维经验整理。*
+
+## 用实测证伪预算
+
+在固定镜像、型号和依赖版本下，分别观察启动后空闲、单请求、并发、浏览器任务、失联重连和重启恢复的整机/cgroup 峰值与 RSS，包含系统、子进程、swap 和 CPU。记录失败及人工接管，不只看空闲。若浏览器任务会突破容量，应隔离或移到受控远程环境；实际开销与结果见 [轻量 Agent 实用基准](/posts/2026-08-25-minimal-agent-practical-benchmark/) 和 [Hermes-lite 裁剪实战](/posts/2026-06-25-hermes-lite-pitfalls-deep-dive/)。
+

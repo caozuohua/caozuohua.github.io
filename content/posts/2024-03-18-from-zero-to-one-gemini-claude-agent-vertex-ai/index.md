@@ -1,13 +1,14 @@
 ---
-title: "从零到一：基于 Gemini 和 Claude 的智能体开发实战（集成 Vertex AI）"
+title: "从零到一：Gemini 与 Claude 智能体架构实践（Vertex AI 历史笔记）"
 date: 2024-03-18T00:31:16+08:00
 draft: false
 tags: ["Agent", "Gemini", "Claude", "Vertex AI"]
 categories: ["个人助理智能体"]
 description: "一篇 2026 年重写的 Agent 架构实战笔记：从模型选择、Vertex AI 部署、工具层、记忆层到上线清单，梳理一个可运行 AI Agent 的基本工程结构。"
-lastmod: 2026-06-30
+lastmod: 2026-12-30
 aliases: ["/posts/from-zero-to-one-gemini-claude-agent-vertex-ai"]
 ---
+> 本文源于 2024 年笔记，2026 年重写。以下为架构与 SDK 调用方式，不是当前模型清单、免费额度承诺，也未在本次勘误中运行付费模型 API。
 
 构建一个真正能用的 AI Agent，不是调 API 写段对话就完事。你需要的是：能接工具、能记忆、能扩展、能上线的完整系统。
 
@@ -15,21 +16,23 @@ aliases: ["/posts/from-zero-to-one-gemini-claude-agent-vertex-ai"]
 
 ### 模型选择
 
-| 模型 | 优势 | 适用场景 |
-|------|------|----------|
-| Gemini 3.5 Flash | 1M 上下文、多模态、性价比高 | 长文档分析、多轮对话 |
-| Claude 3.5 Sonnet | 代码能力强、指令遵循严格 | 代码生成、复杂推理 |
-| Gemini + Claude 双模型 | 互补优势 | 主模型决策 + 辅助验证 |
+| 方案 | 选择依据 | 适用场景 |
+| --- | --- | --- |
+| Gemini | 固定型号与区域，测文本、多模态和工具调用 | 长文档、工具链 |
+| Claude | 固定供应商与版本，测代码及复杂任务 | 代码、复杂推理 |
+| 双模型 | 需要实际质量差异与成本依据 | 回退或独立校验 |
+
+以 [Google 模型清单](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/models) 和 [Google Gen AI SDK](https://googleapis.github.io/python-genai/) 的当前定义为准。模型可用性、退役日期、区域、配额和费用都必须在实际项目中验证。
 
 ### 部署平台
 
 **Vertex AI**（推荐 GCP 用户）：
 - 统一接口管理多个模型
-- VPC 内调用，安全可控
+- 根据网络、身份、区域与数据策略配置访问；使用托管 API 不自动意味着流量仅在私有网络内
 - ADC 认证，无需手动管理 key
 
 **Gemini Developer API**（快速原型）：
-- 免费额度够日常用
+- 免费额度及费用随模型、账户和地区变化，调用前核对官方价格
 - API Key 简单直接
 - 适合单机开发阶段
 
@@ -49,13 +52,13 @@ aliases: ["/posts/from-zero-to-one-gemini-claude-agent-vertex-ai"]
 ### 1. 工具层
 
 基础工具集：
-- `run_shell`：执行任意 Shell 命令
+- `run_shell`：在明确权限和隔离范围内执行经验证的命令
 - `read_file` / `write_file`：文件操作
 - `web_search` / `web_extract`：网络搜索
 - `memory`：记忆读写
 
 扩展工具：
-- 根据任务动态创建（见 Agent 日记系列三）
+- 优先组合现有工具；确有缺口时按 [动态能力审核](/posts/2026-09-28-agent-skill-anatomy-03-self-improving/) 的思路审查候选
 
 ### 2. 记忆层
 
@@ -73,13 +76,16 @@ aliases: ["/posts/from-zero-to-one-gemini-claude-agent-vertex-ai"]
 ## 实战代码：Vertex AI 调用
 
 ```python
+import os
 from google import genai
 from google.genai import types
 
-client = genai.Client(vertexai=True, project="your-project", location="global")
+# 与已安装 SDK 版本匹配；项目和区域已启用模型服务。
+client = genai.Client(enterprise=True, project=os.environ["GOOGLE_CLOUD_PROJECT"],
+                      location=os.environ["GOOGLE_CLOUD_LOCATION"])
 
 response = client.models.generate_content(
-    model="gemini-3.5-flash",
+    model=os.environ["GEMINI_MODEL"],
     contents="分析这段代码的性能问题并给出优化建议",
     config=types.GenerateContentConfig(
         temperature=0.3,
@@ -94,7 +100,7 @@ print(response.text)
 ### 1. 上下文溢出
 
 问题：对话过长，超过模型 context_length。
-解决：启用 compression，压缩到 15%，阈值 35%。
+解决：先记录实际模型上下文、Token 预算与保留约束；压缩阈值应由测试决定，不能把历史参数当通用值。
 
 ### 2. 工具输出过大
 
@@ -109,7 +115,7 @@ print(response.text)
 ### 4. 模型 fallback 配置
 
 问题：主模型 429 后 fallback 到 8K 上下文模型，长对话直接 413。
-解决：fallback 模型必须满足 context_length ≥ 64K。
+解决：切换前检查实际请求长度、工具协议、数据策略与候补模型上下文和输出预算；容量不足时明确降级，不强行发请求。
 
 ## 上线清单
 
@@ -120,3 +126,4 @@ print(response.text)
 - [ ] 备份策略（Git 仓库 + 记忆文件）
 
 > Agent 不是 demo，是工程系统。从能跑到能稳，中间隔的是运维思维。
+
