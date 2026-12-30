@@ -1,461 +1,120 @@
 ---
-title: "google-genai SDK 全流程指南：Vertex AI + Gemini API 实战"
+title: "google-genai SDK 实战：双后端认证、工具协议与成本验证"
 date: 2026-06-25
 publishDate: 2026-06-25
-description: "Google 官方 Python SDK google-genai 完整教程，覆盖 Vertex AI / Gemini API 双模式认证、streaming、function calling、thought_signature 多轮坑、代理层设计模式"
+description: "复盘 Gemini SDK 接入、thought signature、流式工具调用和代理兼容问题；按 2026-12-30 官方文档校正版本与计费，示例不默认调用付费 API。"
 tags: ["google", "genai", "gemini", "vertex-ai", "python", "sdk", "proxy", "streaming"]
 categories: ["技术"]
 draft: false
 aliases: ["/posts/google-genai-sdk-complete-guide/"]
+lastmod: 2026-12-30
 ---
 
-## 为什么要写这篇？
+> 2026 年 6 月的 Hermes-lite 接入笔记，2026-12-30 勘误。早期版本的调用方式与当前 SDK 不完全一致；本次核对文档与代码结构，没有运行真实模型请求。
 
-最近在给 Hermes-lite 接入 Gemini 3.x 模型时，踩了不少 google-genai SDK 的坑——尤其是多轮 tool call 时 `thought_signature` 丢失导致 400、streaming 模式下 function_call args 是片段、`response.text` 莫名其妙打 stderr Warning 等问题。
+## 一、先固定版本和后端
 
-查了一圈官方文档和社区资料，发现这些坑分散在各处，所以整理了一篇一站式指南，把从安装到上线的完整路径、所有踩坑点都写清楚。
-
----
-
-## 一、SDK 概览
-
-**包名**：`google-genai`（PyPI）
-**仓库**：googleapis/python-genai
-**当前版本**：v2.10.0（2026-06-24）
-**Python**：3.9+
-**License**：Apache-2.0
-
-google-genai 统一封装了两条后端：
-
-- **Gemini Developer API**：`api_key` 认证，适合快速开发
-- **Vertex AI**：`project + location`，gcloud ADC 认证，VPC 上最方便
-
-通过 `Client` 的一个接口切换，代码几乎零改动。
-
----
-
-## 二、Google Cloud VPS 上全流程配置
-
-### 2.1 环境准备
+[PyPI](https://pypi.org/project/google-genai/) 于本次核对显示 google-genai 3.12.0，要求 Python 3.11+。3.x 迁移说明指出 Developer API 默认 API 版本变为 v1，部分 latest 别名仅在 v1beta 存在。原 Vertex AI 对应的 Gemini platform 与 Developer API 的认证、配额、价格和 API 版本可能不同。
 
 ```bash
-# 创建 venv（推荐 Python 3.12+）
-python3 -m venv /opt/genai-env
-source /opt/genai-env/bin/activate
-
-# 安装 SDK
-pip install google-genai
-
-# 验证
-python3 -c "from google import genai; print('OK', google.genai.__version__)"
+python -m venv .venv
+# 激活虚拟环境后：
+python -m pip install google-genai==3.12.0
+python -m pip show google-genai
 ```
 
-### 2.2 认证：Vertex AI 模式（gcloud ADC）
+此前的 Hermes-lite 接入遇到的三类实际问题是工具签名缺失、文本快捷属性丢失非文本消息、流式协议适配不完整。它们不能仅靠改模型 ID 解决。
 
-VPC 上最方便——**Application Default Credentials**，无需手动管理密钥。
+## 二、两种认证方式
 
-```bash
-# 登录（交互式，只需首次）
-gcloud auth login
+Developer API 需要与项目绑定的 API key。Gemini platform（原 Vertex AI）通常通过 ADC 和项目/区域认证。在 GCE 中优先使用限制权限的服务账号，开发机可配置本地 ADC；不要把密钥或令牌放进代码、日志或把个人凭据复制到服务器。
 
-# 设置项目
-gcloud config set project YOUR_PROJECT_ID
-
-# 验证 ADC
-gcloud auth application-default login
-
-# 确认权限（需要 roles/aiplatform.user 或更大角色）
-gcloud projects get-iam-policy YOUR_PROJECT_ID \
-  --flatten="bindings[].members" \
-  --filter="bindings.members:$(gcloud config get-value account)"
-```
-
-**环境变量方式（可选，覆盖默认）**：
-
-```bash
-export GOOGLE_CLOUD_PROJECT="your-project-id"
-export GOOGLE_CLOUD_LOCATION="global"   # 或 us-central1 等
-```
-
-### 2.3 认证：API Key 模式（Gemini Developer API）
-
-```bash
-export GOOGLE_API_KEY="AIza..."
-# 或
-export GEMINI_API_KEY="AIza..."   # 优先级低于 GOOGLE_API_KEY
-```
-
-### 2.4 创建 Client
+以下是两种互斥的 Client 工厂示例；根据自己的项目配置环境变量。代码不会默认运行模型请求。
 
 ```python
+import os
 from google import genai
 
-# Vertex AI（自动读 ADC）
-client = genai.Client()
-
-# Vertex AI（显式指定）
-client = genai.Client(
-    vertexai=True,
-    project="your-project-id",
-    location="global",
-)
-
-# Gemini Developer API
-client = genai.Client(api_key="AIza...")
+def make_client(backend: str):
+    if backend == "developer":
+        return genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    if backend == "platform":
+        return genai.Client(
+            enterprise=True,
+            project=os.environ["GOOGLE_CLOUD_PROJECT"],
+            location=os.environ["GOOGLE_CLOUD_LOCATION"],
+        )
+    raise ValueError("unsupported backend")
 ```
 
-### 2.5 代理配置（VPC 走代理访问 Google API）
+[SDK 文档](https://googleapis.github.io/python-genai/) 建议明确设置所需后端；旧项目使用 vertexai 参数的代码应按安装版本迁移而不是混用。使用默认客户端时，也要明确 GOOGLE_GENAI_USE_ENTERPRISE、项目与区域，不应假设仅配置项目即可选中云后端。
 
-```bash
-# 环境变量
-export HTTPS_PROXY="http://proxy-host:port"
-export HTTP_PROXY="http://proxy-host:port"
+## 三、文本、多轮和流式
 
-# 或代码中指定
-from google.genai import types
-http_options = types.HttpOptions(
-    base_url="https://my-proxy.example.com",
-)
-client = genai.Client(vertexai=True, project="...", http_options=http_options)
-```
-
----
-
-## 三、核心用法
-
-### 3.1 基础文本生成
+下面是兼容既有 generate_content 工作流的函数结构；只有显式调用才会产生请求。模型使用已确认、已授权的具体 ID。
 
 ```python
-response = client.models.generate_content(
-    model="gemini-3.5-flash",
-    contents="Explain quantum computing in 3 sentences.",
-)
-print(response.text)
+def generate_text(client, model: str, prompt: str):
+    response = client.models.generate_content(
+        model=model, contents=prompt
+    )
+    return response.text
+
+def stream_parts(client, model: str, contents):
+    for chunk in client.models.generate_content_stream(
+        model=model, contents=contents
+    ):
+        for candidate in chunk.candidates or []:
+            if candidate.content:
+                yield from candidate.content.parts or []
 ```
 
-**注意**：`response.text` 是快捷属性。如果 response 包含 function_call parts，访问 `.text` 会 emit 一个 stderr Warning。安全做法是遍历 `response.candidates[0].content.parts`。
+文本快捷属性不能替代完整响应。处理工具调用时要保留对应 candidate、Content、Part 和调用 ID；若返回空候选、被安全策略阻止或不完整，明确失败，不默认取下标 0。多轮记忆必须保存带角色的历史，而非把两个字符串列表误当作两个角色的消息。
 
-### 3.2 多轮对话
+官方目前把 [Interactions API](https://aistudio.google.com/docs/interactions) 推荐给新开发，同时保留既有 generate_content。使用前确认后端、模型、API 版本及数据保留/存储策略，不把 Developer API 的功能直接推断为云后端均可用。
 
-```python
-# 单轮
-response = client.models.generate_content(
-    model="gemini-3.5-flash",
-    contents=["Hello, I'm Bob.", "What's my name?"],
-)
+## 四、函数调用与 thought signatures
 
-# 多轮（手动管理 history）
-history = [
-    {"role": "user", "parts": [{"text": "My name is Bob."}]},
-    {"role": "model", "parts": [{"text": "Nice to meet you, Bob!"}]},
-    {"role": "user", "parts": [{"text": "What did I just say?"}]},
-]
-response = client.models.generate_content(
-    model="gemini-3.5-flash",
-    contents=history,
-)
-```
-
-### 3.3 Streaming
-
-```python
-for chunk in client.models.generate_content_stream(
-    model="gemini-3.5-flash",
-    contents="Write a long essay on AI safety.",
-):
-    # chunk 是 Candidate 对象，不是 str
-    for part in chunk.candidates[0].content.parts:
-        if part.text:
-            print(part.text, end="", flush=True)
-        # thought part（thinking models）
-        if part.thought:
-            print(f"[THOUGHT]: present, thought_signature={'yes' if part.thought_signature else 'no'}")
-```
-
-**⚠️ 避坑**：不要用 `chunk.text`，它在有 function_call 时打 stderr Warning。遍历 `parts`。
-
-### 3.4 Function Calling
+早期 Gemini 3.x 接入中，第二轮工具调用因 thought_signature 丢失报 400。核心原则：不要重建只有文本的模型消息，也不要伪造签名。对于 generate_content，保留原始模型 Content（含签名，顺序不变），把原用户请求和完整历史、对应工具响应继续提交。并行调用必须逐一关联，不可只执行最后一个。
 
 ```python
 from google.genai import types
 
-# 定义工具
-get_weather_func = types.FunctionDeclaration(
-    name="get_current_weather",
-    description="Get the current weather in a given location",
-    parameters={
-        "type": "object",
-        "properties": {
-            "location": {
-                "type": "string",
-                "description": "City name",
-            }
-        },
-        "required": ["location"],
-    },
-)
-
-# 调用
-response = client.models.generate_content(
-    model="gemini-3.5-flash",
-    contents="What's the weather in Berlin?",
-    config=types.GenerateContentConfig(
-        tools=[types.Tool(function_declarations=[get_weather_func])],
-    ),
-)
-
-# 提取 function call
-for part in response.candidates[0].content.parts:
-    if part.function_call:
-        fn = part.function_call
-        print(f"Call: {fn.name} with {fn.args}")
-        # 执行你的函数
-        result = {"temperature": 22, "condition": "Sunny"}
-
-# 第二轮：把结果喂回去
-function_response = types.Part.from_function_response(
-    name=fn.name,
-    response={"result": result},
-)
-
-final_response = client.models.generate_content(
-    model="gemini-3.5-flash",
-    contents=[
-        response.candidates[0].content,  # 原始 assistant message
-        types.Content(role="user", parts=[function_response]),
-    ],
-    config=types.GenerateContentConfig(
-        tools=[types.Tool(function_declarations=[get_weather_func])],
-    ),
-)
-print(final_response.text)
+def build_next_history(history, candidate_content, validated_results):
+    # validated_results: 已授权执行的结果；调用 ID 与函数名已校验。
+    parts = [
+        types.Part(function_response=types.FunctionResponse(
+            id=call_id, name=name, response={"result": result}
+        ))
+        for call_id, name, result in validated_results
+    ]
+    if not parts:
+        raise ValueError("no validated tool results")
+    return [
+        *history,
+        candidate_content,
+        types.Content(role="user", parts=parts),
+    ]
 ```
 
----
+工具响应是业务执行结果，而非模型自己编造的数据。先验证 schema、作用对象、权限和结果；未知副作用时停止并核对。对保存或处理已有签名，遵循 [Google thought signatures 文档](https://ai.google.dev/gemini-api/docs/thought-signatures)。Interactions 的状态式模式可管理上下文，非状态式模式需按其专用 thought 步骤协议传递，不能无条件照搬 generate_content 的 Part 格式。
 
-## 四、Gemini 3.x 的 thought_signature 坑（重点！）
+## 五、兼容代理的真正边界
 
-这是接入 Gemini 3.x 时最容易踩的坑，也是文档里说得最模糊的地方。
+此前为兼容既有 OpenAI 接口框架，曾在独立代理中做协议转换。代理可单独升级测试，但不是免费消除差异；若直接接口满足要求，先不加中间层。代理需有以下回归点：
 
-### 问题现象
+- OpenAI tool 消息与 Gemini function_response 的角色、工具名称、调用 ID 映射。
+- 二进制签名必须无损保存；缓存隔离到用户、会话、模型、轮次和调用。缺失即明确失败，禁止跨会话填充。
+- 流式数据按 provider 的实际类型聚合。SDK 的函数参数可能是结构化对象，不能一律做字符串拼接；若协议支持分片，严格按调用索引和 完成信号验证完整性，才执行工具。
+- 空消息/不合法角色拒绝或明确规范化；不能静默插入字符改变语义。
+- 429、权限错误、部署失败、请求超时与工具实际失败分别记录；回退模型须符合请求上下文、工具协议、数据和授权约束。
 
-第二轮 tool call 返回 400：
+离线协议 fixture 建议覆盖多个调用、无签名、签名缺失、空候选、失败工具结果及并行调用。端到端验证仍需在用户明确授权限额后运行。
 
-```
-"Function call is missing a thought_signature"
-```
+## 六、模型列表、配额和费用
 
-### 原因
+旧稿的 2026 年 6 月模型列表不再作为选择依据。模型名应从实际项目支持列表或 [模型文档](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/models) 核对；对退役日期、区域、是否支持工具及最大输入/输出分别确认。
 
-Gemini 3.x 模型在 thinking 模式下会返回 `thought_signature`（二进制 blob）。**多轮 tool call 时必须在下一轮把 thought_signature 原样传回**，否则校验失败。
+截至 2026-12-30，[Gemini Developer API 价格](https://ai.google.dev/gemini-api/docs/pricing) 与 [Google Cloud 模型价格](https://cloud.google.com/model-garden/pricing) 是两套不能混用的账。举例：Cloud 价格页明确 Gemini 3.8 Flash 和 3.7 Flash 的介绍期输入/输出价为每百万 token 0.75/3.75 美元，到 2026-12-31 结束；2027-01-01 起标准价为 1.5/7.5 美元。其他模型、缓存、工具、区域及推理服务价格要分别核对。免费层并非所有模型、工具、地区都适用，也不能把免费额度视为长期承诺。
 
-### 三种解法
-
-**解法 1：Interactions API（SDK 自动处理，推荐）**
-
-```python
-# SDK 自动管理 interaction state，不用手动传 thought_signature
-interaction = client.interactions.create(
-    model="gemini-3.5-flash",
-    input="What's the weather in Berlin?",
-)
-```
-
-**解法 2：手动 generate_content（自己捕获和回放）**
-
-```python
-# 第一轮
-response = client.models.generate_content(...)
-
-# 提取 thought_signature
-thought_sigs = {}
-for part in response.candidates[0].content.parts:
-    if part.function_call and part.thought_signature:
-        thought_sigs[part.function_call.id] = part.thought_signature
-
-# 第二轮：把 thought_signature 塞回每个 function_call
-for part in response.candidates[0].content.parts:
-    if part.function_call and part.function_call.id in thought_sigs:
-        part.thought_signature = thought_sigs[part.function_call.id]
-```
-
-**解法 3：Proxy 层兜底策略**
-
-上游框架（如 Hermes）不传 `extra_content` 时，proxy 在 response 时缓存 `{tool_call_id: signature_bytes}`，下一轮 request 时自动注入。这是最务实的方案——不动上游核心，只在 proxy 层做适配。
-
----
-
-## 五、Streaming + Function Call 组合
-
-Streaming 模式下 function call 的 arguments 是**增量 delta**，需要聚合：
-
-```python
-accum_args = ""
-accum_name = ""
-
-for chunk in client.models.generate_content_stream(
-    model="gemini-3.5-flash",
-    contents="Get weather for Berlin",
-    config=types.GenerateContentConfig(
-        tools=[types.Tool(function_declarations=[get_weather_func])],
-    ),
-):
-    for part in chunk.candidates[0].content.parts:
-        if part.function_call:
-            accum_name = part.function_call.name
-            # args 是 JSON 字符串 delta
-            accum_args += part.function_call.args
-
-# 聚合后解析
-import json
-if accum_name:
-    args = json.loads(accum_args)
-    print(f"Execute {accum_name}({args})")
-```
-
-**⚠️ 避坑**：`part.function_call.args` 在 streaming 中是**不完整的 JSON 片段**，必须全部拼接完再 `json.loads()`，否则 JSONDecodeError。
-
----
-
-## 六、OpenAI 兼容代理模式（Proxy Pattern）
-
-这是我在 Hermes-lite 上实际用的方案。当上游框架只支持 OpenAI API 时，用 proxy 桥接到 google-genai：
-
-```
-Upstream (OpenAI protocol) --> Proxy (127.0.0.1:port) --> google-genai SDK --> Vertex AI
-```
-
-**为什么不改上游核心**：
-
-- 上游可能有 100+ provider，改一个影响全局
-- Proxy 独立测试、独立重启、独立 debug
-- 上游升级时零改动
-
-**核心翻译点**：
-
-| OpenAI 概念 | Gemini 概念 | 翻译 |
-|-------------|-------------|------|
-| `role: "function"` (tool result) | `role: "user"` + `function_response` part | 必须改 |
-| `parts: []` (empty) | 拒绝："Model input cannot be empty" | 用 `"."` 占位 |
-| `tool_calls[].id` | `function_call.id` | 映射 |
-| `extra_content.google_thought_signature` | `part.thought_signature` (binary) | base64 编码/解码 |
-| `chunk.text` (streaming) | 遍历 `chunk.candidates[0].content.parts` | 避免 Warning |
-| `model: "vertexai:gemini-3.5-flash"` | `model: "gemini-3.5-flash"` | 剥离前缀 |
-
-**前缀清洗**：上游可能传 `vertexai:gemini-3.5-flash` 或 `vertexai/gemini-3.5-flash`，proxy 需剥离：
-
-```python
-PREFIXES = ("vertexai", "vertex", "vertex-ai", "vertexai-genai")
-# 先按 : 分割，再按 / 分割
-```
-
----
-
-## 七、Vertex AI 特有配置
-
-### 可用模型（2026-06）
-
-| 模型 ID | 特点 | Context |
-|---------|------|---------|
-| gemini-3.5-flash | 最新 flash，性价比最高 | 1M |
-| gemini-3.1-flash-lite | 低成本，适合简单任务 | 1M |
-| gemini-3.1-pro | 最强推理 | 1M |
-| gemini-3-flash-preview | 3 系列 preview | 1M |
-| gemini-2.5-pro | 上一代旗舰 | 1M |
-| gemini-2.5-flash | 上一代 flash | 1M |
-
-### 安全设置（Vertex AI 特有）
-
-```python
-from google.genai import types
-
-response = client.models.generate_content(
-    model="gemini-3.5-flash",
-    contents="...",
-    config=types.GenerateContentConfig(
-        safety_settings=[
-            types.SafetySetting(
-                category=types.HarmCategory.HARM_CATEGORY_HARASSMENT,
-                threshold=types.SafetySetting.HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
-            ),
-        ],
-    ),
-)
-```
-
-### 系统指令
-
-```python
-response = client.models.generate_content(
-    model="gemini-3.5-flash",
-    contents="Hello",
-    config=types.GenerateContentConfig(
-        system_instruction="You are a helpful weather assistant. Always respond in JSON.",
-    ),
-)
-```
-
----
-
-## 八、避坑速查
-
-| 现象 | 原因 | 解决 |
-|------|------|------|
-| `response.text` 打 stderr Warning | 含 function_call parts 时触发 | 遍历 `parts` 代替 `.text` |
-| 400 "Model input cannot be empty" | Gemini 拒绝空 parts | 空字符串用 `"."` 占位 |
-| 400 "missing a thought_signature" | 多轮 tool call 没回传 signature | Interactions API 或手动捕获回放 |
-| `json.loads(args)` 抛 JSONDecodeError | streaming 中 args 是片段 | 全部拼接完再 parse |
-| `project` + `api_key` 同时传 → ValueError | 两种认证互斥 | 只传一组 |
-| `base_url` 不生效 | 构造函数不支持 | 用 `types.HttpOptions(base_url=...)` |
-
----
-
-## 九、调试工具箱
-
-```python
-# 1. 查看原始 HTTP 请求
-import logging
-logging.basicConfig(level=logging.DEBUG)
-
-# 2. 检查 ADC 是否生效
-import google.auth
-creds, project = google.auth.default()
-print(f"Project: {project}, Credentials type: {type(creds).__name__}")
-
-# 3. 验证模型可用性
-for model in client.models.list():
-    print(model.name)
-    break
-
-# 4. curl 直接调 Vertex AI REST API
-# curl -X POST \
-#   -H "Authorization: Bearer $(gcloud auth print-access-token)" \
-#   -H "Content-Type: application/json" \
-#   "https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT_ID/locations/us-central1/publishers/google/models/gemini-3.5-flash:generateContent" \
-#   -d '{"contents": [{"role": "user", "parts": [{"text": "Hello"}]}]}'
-```
-
----
-
-## 十、总结：决策树
-
-```
-需要接入 Gemini 模型？
-├── 上游支持 OpenAI API？
-│   ├── 是 → 写 Proxy（OpenAI → google-genai）
-│   └── 否 → 直接用 google-genai SDK
-├── 认证方式？
-│   ├── Vertex AI（VPC 推荐）→ gcloud ADC（免密钥）
-│   └── Gemini API → API Key
-├── 需要 streaming？
-│   ├── 是 → generate_content_stream + 遍历 parts
-│   └── 否 → generate_content
-├── 需要 function calling？
-│   ├── 是 → 定义 FunctionDeclaration + 处理 thought_signature
-│   └── 否 → 直接传 tools
-└── 多轮对话？
-    ├── 简单 → 手动管理 history list
-    └── 复杂 → 用 Interactions API（SDK 自动管理 state）
-```
-
-**个人建议**：如果是新项目，直接用 Vertex AI + ADC + Interactions API，几乎不用处理密钥和 state 管理。如果是老项目接 Gemini（比如我这种场景），Proxy 模式是最平滑的迁移路径。
+真实成本应按实际输入、输出（含计费的思考 token）、缓存、工具、运行环境和重试计算，最后除以人工验收通过任务数；分母为 0 时不计算。上线前设置独立预算和硬调用次数限制，保存 SDK、模型、区域和计费日期的快照。

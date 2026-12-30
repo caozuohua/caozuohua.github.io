@@ -1,8 +1,8 @@
 ---
-title: "Playwright 完全指南：从入门到精通的浏览器自动化实战"
+title: "Playwright 浏览器自动化实战：定位、Mock、Trace 与 CI"
 date: 2026-08-11
 publishDate: 2026-08-11
-description: "一篇面向新手的 Playwright 完整教程，涵盖环境搭建、核心 API、定位策略、网络拦截、CI/CD 集成等实用主题，帮助你快速上手并写出稳定的自动化脚本。"
+description: "聚焦可复用的 Python Playwright 测试：稳定定位、隔离输入、离线网络 Mock、失败验证和 CI，避免过期安装参数及假登录示例。"
 tags: ["Playwright", "Python", "Browser Automation", "E2E Testing", "Web Scraping"]
 categories: ["技术教程"]
 draft: false
@@ -11,262 +11,78 @@ aliases:
   - "/posts/2026-09-13-playwright-guide/"
 lastmod: 2026-12-30
 ---
-## 一、为什么选择 Playwright？
 
-Playwright 是微软于 2020 年开源的新一代浏览器自动化工具，如今已成为 E2E 测试和浏览器自动化领域的主流选择。与 Selenium 等传统工具相比，它有三个核心优势：
+> 2026-12-30 按官方文档更新安装、测试和 CI。示例只使用自造 HTML 与拦截响应，不登录真实网站。本次校验了 Python 语法和本地库接口；由于浏览器二进制下载受限，未实际执行浏览器测试。
 
-- **统一 API 跨浏览器**：Chromium、Firefox、WebKit 三套引擎通过一致的 Python API 操作，无需切换语法。
-- **原生异步 + 自动等待**：底层基于 WebSocket 维持浏览器连接，元素操作自带重试和等待，避免了 Selenium 常见的 `time.sleep` 毒瘤。
-- **开箱即用的工具链**：代码录制器（CodeGen）、Trace Viewer、截图对比、拦截 Mock 等能力均内置，不必再拼装第三方库。
+## 一、安装与版本
 
-如果你的需求是稳定地模拟用户操作、跑端到端测试，或者抓取强 JS 渲染页面，Playwright 的学习成本远低于 Selenium 全家桶。
-
-## 二、环境搭建
-
-### 2.1 前置条件
-
-- **Python**：官方推荐 Python 3.9 及以上版本（3.7-3.8 也能运行，但部分特性受限）。
-- **操作系统**：macOS、Windows、Linux（包括 Docker 容器）均支持。
-
-### 2.2 安装步骤
+Playwright 的 Python API 支持 Chromium、Firefox 和 WebKit。库版本与浏览器二进制需要对应；升级后重新安装匹配浏览器。按 [官方安装及浏览器文档](https://playwright.dev/python/docs/browsers) 核对 Python/系统要求，Linux CI 用 --with-deps 安装所需依赖。
 
 ```bash
-# 1. 创建并激活虚拟环境（推荐）
-python3 -m venv .venv
-source .venv/bin/activate   # macOS / Linux
-# .venv\Scripts\activate  # Windows PowerShell
-
-# 2. 安装 Playwright 库
-pip install playwright
-
-# 3. 下载浏览器驱动（Chromium、Firefox、WebKit）
-playwright install
-
-# 4. 安装 pytest 插件（测试场景必备）
-pip install pytest-playwright
+python -m venv .venv
+# 激活虚拟环境后执行
+python -m pip install playwright pytest-playwright
+python -m playwright install chromium
+python -m playwright --version
 ```
 
-> 💡 **国内加速**：如果下载浏览器慢，可使用清华镜像：
-> ```bash
-> playwright install --driver-path https://mirrors.tuna.tsinghua.edu.cn/github-release/microsoft/playwright-cli/latest/
-> ```
+缓存位置可以用 PLAYWRIGHT_BROWSERS_PATH 指定；网络失败查官方支持的下载配置，不使用不存在的 --driver-path 参数。将实际验证的版本写进 requirements 或 lockfile。
 
-验证安装：
+## 二、最小可复用示例：不用网站和账号
 
-```bash
-python3 -c "from playwright.sync_api import sync_playwright; print('✅ OK')"
-playwright --version
-```
-
-## 三、两种使用模式：同步 vs 异步
-
-同步模式代码更直观，适合新手；异步模式适合批量、并发场景。
+以下脚本以静态页面模拟输入和确认，访问的是被拦截的虚构 URL，唯一的副作用是本地浏览器中的 DOM 更新。
 
 ```python
-# 同步模式（推荐新手）
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
-with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True)
-    page = browser.new_page()
-    page.goto("https://example.com")
-    print(page.title())
-    browser.close()
-```
-
-```python
-# 异步模式（高并发场景）
-import asyncio
-from playwright.async_api import async_playwright
-
-async def main():
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
-        page = await browser.new_page()
-        await page.goto("https://example.com")
-        print(await page.title())
-        await browser.close()
-
-asyncio.run(main())
-```
-
-> `headless=True` 表示无头模式（不弹窗）。开发调试时改为 `False` 可实时看到浏览器动作。
-
-## 四、核心交互 API 速查
-
-下表列出高频使用的 12 个 API，可作为速查手册。
-
-**导航与页面属性**
-- `page.goto(url)`：打开页面（自动等待加载）
-- `page.title()`：获取页面标题
-- `page.url`：当前页面 URL（属性，非方法）
-- `page.go_back()` / `page.go_forward()`：后退 / 前进
-
-**元素交互**
-- `page.get_by_role(name="...").click()`：按 ARIA 角色点击
-- `page.get_by_text("...").click()`：按可见文本点击
-- `page.get_by_placeholder("...").fill(value)`：按 placeholder 填写输入框
-- `page.get_by_label("用户名").fill("admin")`：按 label 关联填写
-- `page.get_by_test_id("submit-btn").click()`：按 data-testid 点击
-
-**断言与验证**
-- `expect(page).to_have_title("...")`：断言页面标题
-- `expect(locator).to_be_visible()`：断言元素可见
-- `expect(locator).to_contain_text("...")`：断言包含文本
-
-## 五、定位器（Locator）最佳实践
-
-定位器是 Playwright 中最核心的概念，也是写出稳定脚本的关键。
-
-**推荐优先级（从上到下）**
-
-1. **`get_by_role`**：基于 ARIA role，最贴近真实用户交互，最稳定。例如 `page.get_by_role("button", name="Submit")`
-2. **`get_by_label`**：基于表单 label 文本，适合输入框。例如 `page.get_by_label("Email")`
-3. **`get_by_text`**：基于可见文本，适合按钮和链接。例如 `page.get_by_text("登录")`
-4. **`get_by_placeholder`**：基于输入框 placeholder 提示
-5. **`get_by_test_id`**：基于 `data-testid` 属性（需前端配合）
-6. **CSS 选择器**：作为兜底方案。例如 `page.locator(".btn-primary")`
-
-**需要避免的做法**
-- 避免使用 XPath（可维护性差、性能低）
-- 避免依赖动态生成的 ID（如 Vue 的 `data-v-xxxx`）
-- 避免用 `nth(0)` 选择第一项，优先描述元素之间的关系
-- 避免过度精确的 CSS 路径（如 `div > div > div > button`）
-
-**定位器优先级的实际示例**
-
-```python
-# ✅ 推荐：基于角色和可见文本
-page.get_by_role("button", name="提交订单").click()
-
-# 也可以链式定位缩小范围
-page.get_by_text("购物车").get_by_role("button", name="结算").click()
-
-# ⚠️ 可接受但不够稳健：CSS 选择器
-page.locator(".cart-summary .checkout-btn").click()
-
-# ❌ 避免：XPath
-page.locator("//button[contains(text(),'提交')]").click()
-```
-
-## 六、网络拦截与 Mock 数据
-
-Playwright 原生支持拦截和修改网络请求，无需浏览器插件，非常适合需要模拟 API 响应的测试场景。
-
-```python
-# 拦截特定 URL 并返回自定义响应
-page.route("**/api/user", lambda route: route.fulfill(
-    status=200,
-    content_type="application/json",
-    body='{"id": 1, "name": "测试用户", "role": "admin"}'
-))
-
-# 监控所有请求
-page.on("request", lambda req: print(f"→ {req.method} {req.url}"))
-page.on("response", lambda res: print(f"← {res.status} {res.url}"))
-```
-
-实战场景：在测试环境不方便调用真实后端时，用 Mock 数据隔离前端测试。
-
-## 七、自动化测试最佳实践
-
-如果你用 Playwright 写 E2E 测试，推荐结合 **pytest** 框架，并遵循以下约定。
-
-```python
-# tests/test_login.py
-import pytest
-from playwright.sync_api import Page, expect
-
-def test_login_success(page: Page):
-    page.goto("https://example.com/login")
-    page.get_by_label("邮箱").fill("user@test.com")
-    page.get_by_label("密码").fill("password123")
-    page.get_by_role("button", name="登录").click()
-    expect(page).to_have_url("https://example.com/dashboard")
-    expect(page.get_by_text("欢迎回来")).to_be_visible()
-
-def test_login_fail_wrong_password(page: Page):
-    page.goto("https://example.com/login")
-    page.get_by_label("邮箱").fill("user@test.com")
-    page.get_by_label("密码").fill("wrongpass")
-    page.get_by_role("button", name="登录").click()
-    expect(page.get_by_text("密码错误")).to_be_visible()
-```
-
-**约定建议**
-- 测试文件放 `tests/` 目录，命名 `test_*.py`
-- 用 `page` fixture（pytest-playwright 自动提供）而非手动创建 browser
-- 每个测试独立上下文，互不依赖状态
-- 断言写在交互之后，覆盖关键用户路径
-
-运行测试：
-
-```bash
-# 全量运行
-pytest
-
-# 指定浏览器
-pytest --browser=firefox
-
-# 单文件运行
-pytest tests/test_login.py
-
-# 查看失败时的 Trace
-playwright show-trace trace.zip
-```
-
-## 八、Trace Viewer 与调试
-
-Playwright 的 Trace Viewer 能录制并回放测试的全过程（DOM 快照、Console、网络、操作日志），是定位问题的最强工具。
-
-```python
-# 录制 Trace（需安装 playwright 内置依赖）
-from playwright.sync_api import sync_playwright
+HTML = """<label for='query'>关键词</label>
+<input id='query'><button id='search'>查询</button>
+<div role='status'></div>
+<script>
+document.querySelector('#search').onclick = () => {
+  document.querySelector('[role=status]').textContent =
+    '结果：' + document.querySelector('#query').value;
+};
+</script>"""
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    context = browser.new_context()
-    # 启动追踪
-    context.tracing.start(screenshots=True, snapshots=True)
-    page = context.new_page()
-    page.goto("https://example.com")
-    # ... 你的操作
-    context.tracing.stop(path="trace.zip")
-    browser.close()
-
-# 查看 Trace
-playwright show-trace trace.zip
+    try:
+        page = browser.new_page()
+        page.route("https://demo.test/**", lambda route: route.fulfill(
+            status=200, content_type="text/html", body=HTML))
+        page.goto("https://demo.test/")
+        page.get_by_label("关键词").fill("Agent")
+        page.get_by_role("button", name="查询").click()
+        expect(page.get_by_role("status")).to_have_text("结果：Agent")
+    finally:
+        browser.close()
 ```
 
-在 pytest 中集成 Trace：
+同步接口适合单条任务，异步接口用于受控的并发场景；勿仅因为可以并发就提高并发量。角色与可见名称、label、test ID 更适合用户可见行为；CSS 是备选，XPath 复杂路径易随结构变化失效。自动等待不是业务验收，动作后仍需要断言。
 
-```python
-# conftest.py
-import pytest
-from playwright.sync_api import BrowserContext
+## 三、网络 Mock 和失败路径
 
-@pytest.fixture(scope="function")
-def context(browser):
-    context = browser.new_context()
-    context.tracing.start(screenshots=True, snapshots=True)
-    yield context
-    context.tracing.stop(path=f"traces/{pytest.currentTest().name}.zip")
-    context.close()
+可以在独立上下文里通过 page.route 拦截测试域名、返回固定 JSON 或 500 响应。测试不可仅验证“点击成功”；分别测试成功、无结果、服务失败、超时、登录过期和页面结构变化。被拒绝时停止，不能把空页面误报为成功。
+
+监听 request/response 用于排查时，记录白名单域名、方法、状态和耗时即可，不打印认证头、含敏感字段的 URL、Cookie 或个人数据。
+
+## 四、pytest 与 Trace
+
+[官方 pytest 插件](https://playwright.dev/python/docs/test-runners) 提供 page fixture，每项测试可在独立上下文运行。通过插件的 tracing 参数获取失败的 Trace 文件，不使用不存在的 pytest.currentTest()。Trace 包含页面、网络与截图，保存前检查是否含敏感内容。
+
+```bash
+pytest tests/ --browser chromium --tracing retain-on-failure
+python -m playwright show-trace path/to/trace.zip
 ```
 
-## 九、CI/CD 集成（GitHub Actions 示例）
+## 五、CI 配置示例
 
-Playwright 官方提供了 Docker 镜像和 GitHub Actions，适合在 CI 中稳定跑测试。
+安装 Python 依赖后，使用对应版本 CLI 安装浏览器。不要使用已不推荐的历史 Playwright Action，也不需要 Java。
 
 ```yaml
-# .github/workflows/playwright.yml
-name: Playwright Tests
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
+name: Browser tests
+on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -274,44 +90,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: '3.12'
       - run: pip install -r requirements.txt
-      - uses: actions/setup-java@v4
-        with:
-          distribution: "temurin"
-          java-version: "17"
-      - uses: microsoft/playwright-github-action@v1
-      - run: pytest --browser=chromium
+      - run: python -m playwright install --with-deps chromium
+      - run: pytest tests/ --browser chromium --tracing retain-on-failure
 ```
 
-Docker 镜像方案（适合本地或私有 CI）：
+requirements.txt 应锁定 Playwright 和 pytest 插件版本；Docker 镜像也要与所用包版本匹配。失败时保留脱敏输出、排查 404/超时/定位歧义，而不是重试直到绿色。
 
-```dockerfile
-# Dockerfile
-FROM mcr.microsoft.com/playwright/python:v1.49.0-jammy
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install -r requirements.txt
-COPY . .
-CMD ["pytest", "--browser=chromium"]
-```
+## 六、Agent 调用浏览器的可靠边界
 
-## 十、常见问题排查
-
-1. **浏览器下载慢**：换清华镜像源（见第二节加速命令）。
-2. **`webkit` 安装失败**：某些 Linux 发行版缺少系统依赖，可以用 `playwright install-deps` 自动补齐。
-3. **元素找不到**：优先检查定位策略是否合理；确认元素是否在 iframe 中（需 `page.frame_locator()` 进入）。
-4. **测试偶发失败**：加入 `expect(locator).to_be_visible()` 显式等待，避免隐式等待时间不足。
-5. **Trace 录不到内容**：确认 `tracing.start()` 在创建 page 之前调用。
-
-## 十一、进阶资源
-
-- **官方文档**：[playwright.dev/python](https://playwright.dev/python)（最权威的一手资料）
-- **API 参考**：[playwright.dev/python/docs/api/class-page](https://playwright.dev/python/docs/api/class-page)
-- **GitHub 仓库**：[github.com/microsoft/playwright](https://github.com/microsoft/playwright)
-- **Python 示例集**：[playwright.python](https://github.com/microsoft/playwright-python)
-
-## 浏览器任务的可靠性与边界
-
-进阶路线优先学习角色/标签等 Web-first locator、自动等待和明确状态断言，再处理网络拦截与 CI。固定脚本应对登录状态失效、超时和页面结构变化返回明确失败；智能体调用浏览器时只依据可见状态选择动作，使用标准接口追踪结果。登录、验证码、授权与外部提交遵守站点要求和用户确认；不将浏览器自动化描述为可以绕过访问限制。真实账号的凭据不得写入示例；MCP 调用的结果同样需要后验核验。
-
+基于用户可见页面与允许的工具操作，确认对象、授权、实际状态后再执行。真实提交、登录、验证码与支付等必须遵守站点及用户授权。浏览器自动化不用于规避访问限制；用户未确认执行时停在预览。用真实结果（目标状态、记录 ID 或校验结果）定义成功，不以脚本无异常或模型自述代替。
