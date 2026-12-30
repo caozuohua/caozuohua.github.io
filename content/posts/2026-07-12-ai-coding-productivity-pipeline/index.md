@@ -5,7 +5,7 @@ publishDate: 2026-07-12
 description: "面试被问『AI coding 怎么提效』，只答『用了 Copilot』太弱。把六类场景按 ROI 排好序，再讲清楚个人 / 团队 / CI 三层落地，以及 Vibe Coding 的正确姿势。"
 tags: ["AI Coding", "Cursor", "Code Review", "单元测试", "提效", "工作流"]
 categories: ["技术实践"]
-draft: false
+draft: true
 aliases: ["/posts/ai-coding-productivity-pipeline"]
 ---
 

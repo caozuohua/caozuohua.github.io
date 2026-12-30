@@ -5,7 +5,7 @@ publishDate: 2026-08-27
 description: "如何利用 Dify 与 Python 自动化处理，构建一套售前经理标书排雷与控标分析工具库。"
 tags: ["AI", "Dify", "售前经理", "标书", "Agent"]
 categories: ["技术实践"]
-draft: false
+draft: true
 aliases: ["/posts/tender-dehydration-agent"]
 ---
 

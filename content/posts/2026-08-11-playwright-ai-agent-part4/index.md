@@ -1,3 +1,9 @@
+---
+title: "AI 代理与浏览器控制（MCP）"
+date: 2026-08-11
+draft: true
+---
+
 # 第四篇：AI 代理与浏览器控制 (MCP)
 
 在现代自动化中，浏览器不仅是测试工具，更是 AI 代理（Agent）的“视觉与肢体”。本篇重点讲解如何利用 Playwright 作为 AI 的执行引擎，并结合 MCP (Model Context Protocol) 让 LLM 实现对网页的自主决策。

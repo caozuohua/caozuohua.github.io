@@ -37,7 +37,6 @@ draft: false
 - [月度复盘模板：只看少数关键指标](/posts/2026-07-07-monthly-portfolio-review-template/)
 - [极端行情预案：下跌时按什么规则行动](/posts/2026-07-07-market-crash-action-plan/)
 - [让 Agent 帮你读公告、整理持仓和生成复盘](/posts/2026-07-07-agent-assisted-portfolio-review/)
-- [100w 稳健型基金组合 · 执行手册](/posts/fund-portfolio-analyzer/)
 - [用表格管理个人基金组合的最小字段](/posts/2026-07-07-minimal-portfolio-spreadsheet-fields/)
 - [个人理财工具的权限边界：什么能自动化，什么必须人工确认](/posts/2026-07-07-personal-finance-tool-permission-boundary/)
 - [个人稳健理财工具维护手册](/posts/2026-07-07-personal-finance-tool-maintenance/)
@@ -89,8 +88,6 @@ draft: false
 - [再平衡规则：什么时候调仓，什么时候不动](/posts/2026-07-07-rebalancing-rules/)
 - [月度复盘模板：只看少数关键指标](/posts/2026-07-07-monthly-portfolio-review-template/)
 - [极端行情预案：下跌时按什么规则行动](/posts/2026-07-07-market-crash-action-plan/)
-- [100w 稳健型基金组合 · 执行手册](/posts/fund-portfolio-analyzer/)
-
 ### 5. 工具篇：让 Agent 做辅助工作
 
 AI Agent 更适合做信息整理、提醒、归因和复盘，不适合做无约束的投资决策。
